@@ -1,6 +1,6 @@
 {
   "name": "flow-dl",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Un téléchargeur YouTube moderne et ultra-rapide basé sur yt-dlp",
   "main": "main.js",
   "scripts": {
@@ -42,7 +42,8 @@
     ],
     "win": {
       "target": "nsis",
-      "icon": "icone.ico"
+      "icon": "icone.ico",
+      "artifactName": "${productName}-Setup-${version}.${ext}"
     },
     "mac": {
       "target": [
@@ -50,7 +51,9 @@
         "zip"
       ],
       "icon": "icone.png",
-      "category": "public.app-category.utilities"
+      "category": "public.app-category.utilities",
+      "identity": null,
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -59,7 +62,8 @@
       "createStartMenuShortcut": true,
       "shortcutName": "FlowDL",
       "uninstallDisplayName": "FlowDL",
-      "allowElevation": true
+      "allowElevation": true,
+      "include": "build/installer.nsh"
     }
   }
 }
