@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FlowDL - Téléchargeur Média Rapide</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- BARRE DE TITRE PERSO (STYLE MAC/WINDOWS CLEAN) -->
+  <div class="titlebar">
+    <div class="logo-area">
+      <svg class="app-icon-svg" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M21.543 6.098C22.158 7.734 22 12 22 12s.158 4.266-.457 5.902c-.34 1.272-1.336 2.271-2.604 2.61C17.302 21 12 21 12 21s-5.302 0-6.939-.488c-1.268-.34-2.264-1.338-2.604-2.61C1.842 16.266 2 12 2 12s-.158-4.266.457-5.902c.34-1.272 1.336-2.271 2.604-2.61C6.698 3 12 3 12 3s5.302 0 6.939.488c1.268.339 2.264 1.338 2.604 2.61Z" fill="url(#gradient-logo)" />
+        <path d="M10 8.5v7l6-3.5-6-3.5Z" fill="#ffffff" />
+        <defs>
+          <linearGradient id="gradient-logo" x1="2" y1="3" x2="22" y2="21" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#3b82f6"/>
+            <stop offset="1" stop-color="#8b5cf6"/>
+          </linearGradient>
+        </defs>
+      </svg>
+      <span class="app-name">FlowDL</span>
+    </div>
+    <div class="window-controls-dummy"></div> <!-- Laisse de la place pour l'overlay Windows -->
+  </div>
+
+  <div class="app-container">
+    
+    <!-- 1. SYSTEM INITIALIZATION OVERLAY -->
+    <div id="init-overlay" class="overlay hidden">
+      <div class="overlay-content">
+        <div class="pulsing-logo-container">
+          <svg class="pulsing-logo" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M21.543 6.098C22.158 7.734 22 12 22 12s.158 4.266-.457 5.902c-.34 1.272-1.336 2.271-2.604 2.61C17.302 21 12 21 12 21s-5.302 0-6.939-.488c-1.268-.34-2.264-1.338-2.604-2.61C1.842 16.266 2 12 2 12s-.158-4.266.457-5.902c.34-1.272 1.336-2.271 2.604-2.61C6.698 3 12 3 12 3s5.302 0 6.939.488c1.268.339 2.264 1.338 2.604 2.61Z" fill="url(#gradient-logo-init)" />
+            <path d="M10 8.5v7l6-3.5-6-3.5Z" fill="#ffffff" />
+            <defs>
+              <linearGradient id="gradient-logo-init" x1="2" y1="3" x2="22" y2="21" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#3b82f6"/>
+                <stop offset="1" stop-color="#8b5cf6"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <h2>Configuration Initiale</h2>
+        <p id="init-status-text" class="status-msg">Téléchargement des outils requis pour démarrer...</p>
+        
+        <div class="progress-container">
+          <div id="init-progress-bar" class="progress-bar" style="width: 0%"></div>
+        </div>
+        <p class="init-note">Cette opération ne se produit qu'au premier démarrage ou lors des mises à jour.</p>
+      </div>
+    </div>
+
+    <!-- 2. MAIN APPLICATION WORKSPACE -->
+    <main class="workspace">
+      
+      <!-- CONTROLS COLUMN (LEFT) -->
+      <section class="control-panel card">
+        <div class="section-header">
+          <h3>Nouveau Téléchargement</h3>
+          <button id="btn-update-ytdlp" class="btn btn-secondary btn-icon-only" title="Mettre à jour les outils (yt-dlp)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather"><path d="M23 4v6h-6"></path><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+          </button>
+        </div>
+
+        <div class="input-group">
+          <label for="input-url">Lien de la vidéo (YouTube, Twitch, Vimeo, ...)</label>
+          <div class="url-input-container">
+            <input type="text" id="input-url" placeholder="Collez l'URL de votre vidéo ou playlist..." autocomplete="off">
+            <button id="btn-paste" class="btn btn-secondary btn-icon-only" title="Coller depuis le presse-papier">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- MODE SELECTION -->
+        <div class="input-group">
+          <label>Type de média</label>
+          <div class="mode-toggles">
+            <button id="toggle-video" class="mode-toggle active">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line><line x1="2" y1="7" x2="7" y2="7"></line><line x1="2" y1="17" x2="7" y2="17"></line><line x1="17" y1="17" x2="22" y2="17"></line><line x1="17" y1="7" x2="22" y2="7"></line></svg>
+              <span>Vidéo</span>
+            </button>
+            <button id="toggle-audio" class="mode-toggle">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+              <span>Audio</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- FORMAT SELECTOR -->
+        <div class="input-group">
+          <label for="select-format">Format d'export</label>
+          <div class="select-wrapper">
+            <select id="select-format">
+              <!-- Dynamically populated -->
+            </select>
+          </div>
+        </div>
+
+        <!-- QUALITY SELECTOR -->
+        <div class="input-group">
+          <label for="select-quality">Qualité souhaitée</label>
+          <div class="select-wrapper">
+            <select id="select-quality">
+              <!-- Dynamically populated -->
+            </select>
+          </div>
+        </div>
+
+        <!-- DOWNLOAD DIRECTORY -->
+        <div class="input-group">
+          <label for="input-dir">Dossier d'enregistrement</label>
+          <div class="dir-input-container">
+            <input type="text" id="input-dir" readonly>
+            <button id="btn-browse-dir" class="btn btn-secondary">Parcourir</button>
+          </div>
+        </div>
+
+        <!-- MAIN ACTION BUTTON -->
+        <button id="btn-download" class="btn btn-primary btn-large">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="feather icon-download"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+          <span>Lancer le téléchargement</span>
+        </button>
+
+      </section>
+
+      <!-- QUEUE AND LOGS COLUMN (RIGHT) -->
+      <section class="queue-panel">
+        
+        <div class="queue-header">
+          <h3>Téléchargements en cours</h3>
+          <button id="btn-toggle-logs" class="btn btn-secondary btn-icon-only" title="Afficher/Masquer le journal console">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+          </button>
+        </div>
+
+        <!-- QUEUE LIST CONTAINER -->
+        <div id="queue-list" class="queue-list">
+          <!-- Empilage dynamique des tâches de téléchargement -->
+          <div id="queue-empty" class="queue-empty-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="empty-icon"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            <p>Aucun téléchargement en cours</p>
+            <span>Collez un lien à gauche pour démarrer.</span>
+          </div>
+        </div>
+
+        <!-- COLLAPSIBLE LOGS PANEL -->
+        <div id="log-panel" class="log-panel collapsed">
+          <div class="log-header">
+            <span>Journal console</span>
+            <button id="btn-clear-logs" class="btn-clear-logs">Effacer</button>
+          </div>
+          <div id="log-output" class="log-output">
+            <!-- Logs brut de yt-dlp -->
+          </div>
+        </div>
+
+      </section>
+
+    </main>
+
+    <!-- UPDATE MODAL (PROMPT FOR YTDLP ERROR) -->
+    <div id="update-modal" class="modal-overlay hidden">
+      <div class="modal card">
+        <div class="modal-icon warning">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+        </div>
+        <h3>Mise à jour recommandée</h3>
+        <p>Le téléchargement a échoué. Les algorithmes de YouTube changent fréquemment, provoquant des erreurs. Voulez-vous mettre à jour les outils (yt-dlp) vers la dernière version stable ?</p>
+        <div class="modal-buttons">
+          <button id="btn-modal-cancel" class="btn btn-secondary">Fermer</button>
+          <button id="btn-modal-update" class="btn btn-primary">Mettre à jour maintenant</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- UPDATE PROGRESS MODAL -->
+    <div id="update-progress-modal" class="modal-overlay hidden">
+      <div class="modal card">
+        <div class="loader-spinner"></div>
+        <h3 id="update-modal-title">Mise à jour en cours...</h3>
+        <p id="update-modal-status">Téléchargement de la dernière version stable de yt-dlp depuis GitHub...</p>
+        <div class="progress-container">
+          <div id="update-progress-bar" class="progress-bar" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- APP UPDATE MODAL -->
+    <div id="app-update-modal" class="modal-overlay hidden">
+      <div class="modal card">
+        <div class="modal-icon warning">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path></svg>
+        </div>
+        <h3 id="app-update-title">Nouvelle version disponible !</h3>
+        <p id="app-update-desc">Une mise à jour de FlowDL est disponible. Voulez-vous la télécharger et l'installer ?</p>
+        <div class="modal-buttons">
+          <button id="btn-app-update-cancel" class="btn btn-secondary">Plus tard</button>
+          <button id="btn-app-update-confirm" class="btn btn-primary">Mettre à jour (<span id="app-new-version-tag"></span>)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- APP UPDATE PROGRESS MODAL -->
+    <div id="app-update-progress-modal" class="modal-overlay hidden">
+      <div class="modal card">
+        <div class="loader-spinner"></div>
+        <h3>Mise à jour de FlowDL...</h3>
+        <p id="app-update-progress-status">Téléchargement de la mise à jour...</p>
+        <div class="progress-container">
+          <div id="app-update-progress-bar" class="progress-bar" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>
