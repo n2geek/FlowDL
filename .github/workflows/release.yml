@@ -116,7 +116,7 @@ jobs:
       matrix:
         include:
           - label: Apple Silicon ARM64
-            os: macos-15
+            os: macos-latest
             target: aarch64-apple-darwin
             arch: arm64
           - label: Intel x86_64
