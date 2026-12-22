@@ -1,5 +1,7 @@
 #define MyAppName "FlowDL"
-#define MyAppVersion "2.0.0"
+#ifndef MyAppVersion
+  #define MyAppVersion "2.0.0"
+#endif
 #define MyAppPublisher "n2geek"
 #define MyAppURL "https://github.com/n2geek/FlowDL"
 #define MyAppExeName "FlowDL.exe"

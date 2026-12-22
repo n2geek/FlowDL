@@ -71,16 +71,33 @@ jobs:
           Remove-Item -Recurse -Force $portableDir
 
           # Inno Setup Installer
-          $iscc = Get-Command iscc.exe -ErrorAction SilentlyContinue
-          if (-not $iscc) {
-            $isccPath = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-            if (Test-Path $isccPath) { $iscc = Get-Item $isccPath }
+          $isccPath = $null
+          $isccCmd = Get-Command iscc.exe -ErrorAction SilentlyContinue
+          if ($isccCmd) {
+            $isccPath = $isccCmd.Source
+          } else {
+            foreach ($candidate in @(
+              "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+              "C:\Program Files\Inno Setup 6\ISCC.exe"
+            )) {
+              if (Test-Path $candidate) { $isccPath = $candidate; break }
+            }
           }
-          if (-not $iscc) {
+          if (-not $isccPath) {
             choco install innosetup -y --no-progress
-            $iscc = Get-Item "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            foreach ($candidate in @(
+              "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+              "C:\Program Files\Inno Setup 6\ISCC.exe"
+            )) {
+              if (Test-Path $candidate) { $isccPath = $candidate; break }
+            }
           }
-          & $iscc.FullName "/DMyAppVersion=$ver" "packaging\windows\FlowDL.iss"
+          if (-not $isccPath) {
+            throw "ISCC.exe (Inno Setup 6) introuvable."
+          }
+          Write-Host "Using Inno Setup compiler: $isccPath"
+          & $isccPath "/DMyAppVersion=$ver" "packaging\windows\FlowDL.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem dist | Format-Table Name, Length
 
       - name: Upload Windows artifacts
@@ -99,7 +116,7 @@ jobs:
       matrix:
         include:
           - label: Apple Silicon ARM64
-            os: macos-14
+            os: macos-15
             target: aarch64-apple-darwin
             arch: arm64
           - label: Intel x86_64
