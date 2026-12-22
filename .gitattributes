@@ -1,0 +1,7 @@
+# Ensure Unix shell scripts and macOS metadata always keep LF line endings even when committed on Windows
+*.sh text eol=lf
+*.plist text eol=lf
+*.plist.in text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.iss text eol=crlf

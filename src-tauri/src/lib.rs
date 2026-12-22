@@ -1,0 +1,649 @@
+mod downloader;
+mod models;
+mod platform;
+mod release_notes;
+mod sanitize;
+mod storage;
+mod updater;
+
+use downloader::{ProcessRegistry, StartDownloadArgs};
+use models::{AppSettings, AppUpdateCheckResult, BinariesCheck, GenericResult, HistoryItem, ReleaseNotes};
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+use tauri::image::Image;
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+use tauri_plugin_clipboard_manager::ClipboardExt;
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_notification::NotificationExt;
+
+struct AppState {
+    registry: Arc<ProcessRegistry>,
+    is_quitting: Arc<Mutex<bool>>,
+    tray_toggle_item: Mutex<Option<MenuItem<tauri::Wry>>>,
+    tray_bg_item: Mutex<Option<CheckMenuItem<tauri::Wry>>>,
+}
+
+pub fn send_native_notification(app: &AppHandle, title: &str, body: &str) {
+    let _ = app
+        .notification()
+        .builder()
+        .title(title)
+        .body(body)
+        .show();
+}
+
+fn build_tray_icon_image() -> Option<Image<'static>> {
+    #[cfg(target_os = "macos")]
+    let raw: &[u8] = include_bytes!("../icons/iconeTemplate.png");
+    #[cfg(not(target_os = "macos"))]
+    let raw: &[u8] = include_bytes!("../icons/icon.png");
+
+    let img = image::load_from_memory(raw).ok()?.to_rgba8();
+    let resized = image::imageops::resize(
+        &img,
+        if cfg!(target_os = "macos") { 36 } else { 32 },
+        if cfg!(target_os = "macos") { 36 } else { 32 },
+        image::imageops::FilterType::Lanczos3,
+    );
+    let (w, h) = resized.dimensions();
+    Some(Image::new_owned(resized.into_raw(), w, h))
+}
+
+fn update_tray_visibility_label(app: &AppHandle, visible: bool) {
+    if let Some(state) = app.try_state::<AppState>()
+        && let Ok(guard) = state.tray_toggle_item.lock()
+        && let Some(ref item) = *guard
+    {
+        let _ = item.set_text(if visible {
+            "Masquer la fenêtre"
+        } else {
+            "Afficher FlowDL"
+        });
+    }
+}
+
+fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
+    let settings = storage::load_settings();
+    if !settings.enable_tray_icon {
+        return Ok(());
+    }
+    if app.tray_by_id("flowdl-tray").is_some() {
+        return Ok(());
+    }
+
+    let header = MenuItem::with_id(app, "header", "FlowDL Media Downloader", false, None::<&str>)?;
+    let toggle = MenuItem::with_id(app, "toggle", "Masquer la fenêtre", true, None::<&str>)?;
+    let paste = MenuItem::with_id(
+        app,
+        "paste",
+        "Télécharger le lien du presse-papier",
+        true,
+        None::<&str>,
+    )?;
+    let bg = CheckMenuItem::with_id(
+        app,
+        "bg",
+        "Arrière-plan à la fermeture",
+        true,
+        settings.minimize_to_tray_on_close,
+        None::<&str>,
+    )?;
+    let quit = MenuItem::with_id(app, "quit", "Quitter FlowDL", true, None::<&str>)?;
+
+    let menu = Menu::with_items(
+        app,
+        &[
+            &header,
+            &PredefinedMenuItem::separator(app)?,
+            &toggle,
+            &paste,
+            &PredefinedMenuItem::separator(app)?,
+            &bg,
+            &PredefinedMenuItem::separator(app)?,
+            &quit,
+        ],
+    )?;
+
+    if let Some(state) = app.try_state::<AppState>() {
+        if let Ok(mut g) = state.tray_toggle_item.lock() {
+            *g = Some(toggle.clone());
+        }
+        if let Ok(mut g) = state.tray_bg_item.lock() {
+            *g = Some(bg.clone());
+        }
+    }
+
+    let mut builder = TrayIconBuilder::with_id("flowdl-tray")
+        .menu(&menu)
+        .tooltip("FlowDL - Téléchargeur Média Ultra-Rapide")
+        .show_menu_on_left_click(false);
+
+    if let Some(icon) = build_tray_icon_image() {
+        builder = builder.icon(icon);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.icon_as_template(true);
+    }
+
+    builder
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "toggle" => {
+                if let Some(win) = app.get_webview_window("main") {
+                    if win.is_visible().unwrap_or(false) {
+                        let _ = win.hide();
+                        update_tray_visibility_label(app, false);
+                    } else {
+                        let _ = win.unminimize();
+                        let _ = win.show();
+                        let _ = win.set_focus();
+                        update_tray_visibility_label(app, true);
+                    }
+                }
+            }
+            "paste" => {
+                if let Ok(text) = app.clipboard().read_text() {
+                    let t = text.trim().to_string();
+                    if t.starts_with("http://") || t.starts_with("https://") {
+                        if let Some(win) = app.get_webview_window("main") {
+                            let _ = win.unminimize();
+                            let _ = win.show();
+                            let _ = win.set_focus();
+                            update_tray_visibility_label(app, true);
+                            let _ = app.emit("tray-download-url", t);
+                        }
+                    }
+                }
+            }
+            "bg" => {
+                let mut current = storage::load_settings();
+                current.minimize_to_tray_on_close = !current.minimize_to_tray_on_close;
+                let _ = storage::save_settings(&current);
+                if let Some(state) = app.try_state::<AppState>()
+                    && let Ok(guard) = state.tray_bg_item.lock()
+                    && let Some(ref item) = *guard
+                {
+                    let _ = item.set_checked(current.minimize_to_tray_on_close);
+                }
+                let _ = app.emit("settings-updated", current);
+            }
+            "quit" => {
+                if let Some(state) = app.try_state::<AppState>() {
+                    if let Ok(mut q) = state.is_quitting.lock() {
+                        *q = true;
+                    }
+                    state.registry.kill_all();
+                }
+                app.exit(0);
+            }
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            let app = tray.app_handle();
+            match event {
+                TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    ..
+                } => {
+                    if let Some(win) = app.get_webview_window("main") {
+                        if win.is_visible().unwrap_or(false) && win.is_focused().unwrap_or(false) {
+                            let _ = win.hide();
+                            update_tray_visibility_label(app, false);
+                        } else {
+                            let _ = win.unminimize();
+                            let _ = win.show();
+                            let _ = win.set_focus();
+                            update_tray_visibility_label(app, true);
+                        }
+                    }
+                }
+                TrayIconEvent::DoubleClick {
+                    button: MouseButton::Left,
+                    ..
+                } => {
+                    if let Some(win) = app.get_webview_window("main") {
+                        let _ = win.unminimize();
+                        let _ = win.show();
+                        let _ = win.set_focus();
+                        update_tray_visibility_label(app, true);
+                    }
+                }
+                _ => {}
+            }
+        })
+        .build(app)?;
+
+    Ok(())
+}
+
+// =====================================================================
+// TAURI COMMANDS (1:1 parity with original FlowDL window.api contract)
+// =====================================================================
+
+#[tauri::command]
+fn get_platform() -> &'static str {
+    platform::platform_id_js()
+}
+
+#[tauri::command]
+fn get_app_version(app: AppHandle) -> String {
+    app.package_info().version.to_string()
+}
+
+#[tauri::command]
+fn get_platform_label() -> &'static str {
+    platform::platform_display_label()
+}
+
+#[tauri::command]
+fn get_release_notes() -> ReleaseNotes {
+    release_notes::embedded_release_notes()
+}
+
+#[tauri::command]
+fn mark_release_notes_seen(version: String) -> GenericResult {
+    let mut s = storage::load_settings();
+    s.last_seen_version = Some(version);
+    match storage::save_settings(&s) {
+        Ok(()) => GenericResult::ok(),
+        Err(e) => GenericResult::err(e),
+    }
+}
+
+#[tauri::command]
+fn get_settings() -> AppSettings {
+    storage::load_settings()
+}
+
+#[tauri::command]
+fn save_settings(app: AppHandle, state: State<'_, AppState>, settings: AppSettings) -> GenericResult {
+    let res = storage::save_settings(&settings);
+    if settings.enable_tray_icon {
+        let _ = setup_tray(&app);
+        if let Ok(guard) = state.tray_bg_item.lock()
+            && let Some(ref item) = *guard
+        {
+            let _ = item.set_checked(settings.minimize_to_tray_on_close);
+        }
+    } else if let Some(tray) = app.remove_tray_by_id("flowdl-tray") {
+        drop(tray);
+    }
+    match res {
+        Ok(()) => GenericResult::ok(),
+        Err(e) => GenericResult::err(e),
+    }
+}
+
+#[tauri::command]
+fn get_history() -> Vec<HistoryItem> {
+    storage::load_history()
+}
+
+#[tauri::command]
+fn add_history_item(item: HistoryItem) -> GenericResult {
+    match storage::upsert_history_item(item) {
+        Ok(()) => GenericResult::ok(),
+        Err(e) => GenericResult::err(e),
+    }
+}
+
+#[tauri::command]
+fn remove_history_item(id: String) -> GenericResult {
+    match storage::remove_history_item(&id) {
+        Ok(()) => GenericResult::ok(),
+        Err(e) => GenericResult::err(e),
+    }
+}
+
+#[tauri::command]
+fn clear_history() -> GenericResult {
+    match storage::clear_history() {
+        Ok(()) => GenericResult::ok(),
+        Err(e) => GenericResult::err(e),
+    }
+}
+
+#[tauri::command]
+fn get_default_download_dir() -> String {
+    let s = storage::load_settings();
+    if !s.download_dir.trim().is_empty() {
+        s.download_dir
+    } else {
+        platform::default_downloads_dir().to_string_lossy().into_owned()
+    }
+}
+
+#[tauri::command]
+async fn select_download_dir(app: AppHandle) -> Option<String> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog()
+        .file()
+        .set_title("Choisir le dossier de téléchargement")
+        .pick_folder(move |folder| {
+            let _ = tx.send(folder.map(|f| f.to_string()));
+        });
+    rx.await.ok().flatten()
+}
+
+#[tauri::command]
+fn get_clipboard_text(app: AppHandle) -> String {
+    app.clipboard().read_text().unwrap_or_default()
+}
+
+#[tauri::command]
+fn check_file_exists(file_path: String) -> serde_json::Value {
+    let clean = sanitize::clean_path_string(&file_path);
+    serde_json::json!({ "exists": !clean.is_empty() && Path::new(&clean).exists() })
+}
+
+#[tauri::command]
+fn check_existing_file(
+    title: String,
+    mode: String,
+    format: Option<String>,
+    dest_dir: String,
+    url: Option<String>,
+) -> serde_json::Value {
+    downloader::check_existing_file(&title, &mode, format.as_deref(), &dest_dir, url.as_deref())
+}
+
+#[tauri::command]
+fn delete_file(file_path: String) -> GenericResult {
+    let clean = sanitize::clean_path_string(&file_path);
+    let p = Path::new(&clean);
+    if p.exists() {
+        if let Err(e) = std::fs::remove_file(p) {
+            return GenericResult::err(e.to_string());
+        }
+    }
+    GenericResult::ok()
+}
+
+#[tauri::command]
+fn open_file(file_path: String) -> GenericResult {
+    match platform::open_path(Path::new(&sanitize::clean_path_string(&file_path))) {
+        Ok(()) => GenericResult::ok(),
+        Err(e) => GenericResult::err(e),
+    }
+}
+
+#[tauri::command]
+fn show_in_folder(file_path: String) -> GenericResult {
+    match platform::show_in_folder(Path::new(&sanitize::clean_path_string(&file_path))) {
+        Ok(()) => GenericResult::ok(),
+        Err(e) => GenericResult::err(e),
+    }
+}
+
+#[tauri::command]
+fn rename_file(old_path: String, new_name: String) -> serde_json::Value {
+    downloader::rename_file(&old_path, &new_name)
+}
+
+#[tauri::command]
+fn check_binaries() -> BinariesCheck {
+    downloader::check_binaries()
+}
+
+#[tauri::command]
+async fn download_binaries(app: AppHandle) -> GenericResult {
+    match downloader::download_binaries(&app).await {
+        Ok(()) => GenericResult::ok(),
+        Err(e) => GenericResult::err(e),
+    }
+}
+
+#[tauri::command]
+async fn update_ytdlp(app: AppHandle) -> GenericResult {
+    match downloader::update_ytdlp(&app).await {
+        Ok(()) => GenericResult::ok(),
+        Err(e) => GenericResult::err(e),
+    }
+}
+
+#[tauri::command]
+async fn get_metadata(url: String) -> serde_json::Value {
+    downloader::get_metadata(&url).await
+}
+
+#[tauri::command]
+async fn get_playlist_info(url: String) -> serde_json::Value {
+    downloader::get_playlist_info(&url).await
+}
+
+#[tauri::command]
+fn start_download(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    args: StartDownloadArgs,
+) -> serde_json::Value {
+    let settings = storage::load_settings();
+    downloader::spawn_download(app, args, settings, state.registry.clone());
+    serde_json::json!({ "started": true })
+}
+
+#[tauri::command]
+fn cancel_download(state: State<'_, AppState>, task_id: String) -> bool {
+    state.registry.cancel(&task_id)
+}
+
+#[tauri::command]
+async fn check_app_update(app: AppHandle) -> AppUpdateCheckResult {
+    let ver = app.package_info().version.to_string();
+    updater::check_app_update(&ver).await
+}
+
+#[tauri::command]
+async fn download_app_update(
+    app: AppHandle,
+    download_url: String,
+    asset_name: Option<String>,
+) -> GenericResult {
+    match updater::download_and_launch_update(&app, &download_url, asset_name.as_deref()).await {
+        Ok(()) => GenericResult::ok(),
+        Err(e) => GenericResult::err(e),
+    }
+}
+
+#[tauri::command]
+fn window_minimize(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.minimize();
+    }
+}
+
+#[tauri::command]
+fn window_toggle_maximize(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        if win.is_maximized().unwrap_or(false) {
+            let _ = win.unmaximize();
+        } else {
+            let _ = win.maximize();
+        }
+    }
+}
+
+#[tauri::command]
+fn window_close(app: AppHandle, state: State<'_, AppState>) {
+    let settings = storage::load_settings();
+    let quitting = state.is_quitting.lock().map(|q| *q).unwrap_or(false);
+    if !quitting && settings.minimize_to_tray_on_close && app.tray_by_id("flowdl-tray").is_some() {
+        if let Some(win) = app.get_webview_window("main") {
+            let _ = win.hide();
+            update_tray_visibility_label(&app, false);
+        }
+        return;
+    }
+    if let Ok(mut q) = state.is_quitting.lock() {
+        *q = true;
+    }
+    state.registry.kill_all();
+    app.exit(0);
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    storage::migrate_legacy_electron_data();
+
+    let registry = Arc::new(ProcessRegistry::default());
+    let is_quitting = Arc::new(Mutex::new(false));
+    let reg_for_exit = registry.clone();
+
+    let builder = tauri::Builder::default()
+        .manage(AppState {
+            registry,
+            is_quitting: is_quitting.clone(),
+            tray_toggle_item: Mutex::new(None),
+            tray_bg_item: Mutex::new(None),
+        })
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.unminimize();
+                let _ = win.show();
+                let _ = win.set_focus();
+                update_tray_visibility_label(app, true);
+            }
+        }))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .setup(|app| {
+            // Configure macOS menu bar & native overlay traffic lights while keeping Windows frameless chrome identical to v1
+            #[cfg(target_os = "macos")]
+            {
+                use tauri::menu::Submenu;
+                let app_menu = Submenu::with_items(
+                    app,
+                    "FlowDL",
+                    true,
+                    &[
+                        &PredefinedMenuItem::about(app, Some("À propos de FlowDL"), None)?,
+                        &PredefinedMenuItem::separator(app)?,
+                        &PredefinedMenuItem::services(app, None)?,
+                        &PredefinedMenuItem::separator(app)?,
+                        &PredefinedMenuItem::hide(app, None)?,
+                        &PredefinedMenuItem::hide_others(app, None)?,
+                        &PredefinedMenuItem::show_all(app, None)?,
+                        &PredefinedMenuItem::separator(app)?,
+                        &PredefinedMenuItem::quit(app, None)?,
+                    ],
+                )?;
+                let edit_menu = Submenu::with_items(
+                    app,
+                    "Édition",
+                    true,
+                    &[
+                        &PredefinedMenuItem::undo(app, None)?,
+                        &PredefinedMenuItem::redo(app, None)?,
+                        &PredefinedMenuItem::separator(app)?,
+                        &PredefinedMenuItem::cut(app, None)?,
+                        &PredefinedMenuItem::copy(app, None)?,
+                        &PredefinedMenuItem::paste(app, None)?,
+                        &PredefinedMenuItem::select_all(app, None)?,
+                    ],
+                )?;
+                let win_menu = Submenu::with_items(
+                    app,
+                    "Fenêtre",
+                    true,
+                    &[
+                        &PredefinedMenuItem::minimize(app, None)?,
+                        &PredefinedMenuItem::maximize(app, None)?,
+                    ],
+                )?;
+                let menu = Menu::with_items(app, &[&app_menu, &edit_menu, &win_menu])?;
+                app.set_menu(menu)?;
+
+                // Replace window style on macOS with native traffic-light overlay matching original v1
+                if let Some(win) = app.get_webview_window("main") {
+                    let _ = win.set_decorations(true);
+                    let _ = win.set_title_bar_style(tauri::TitleBarStyle::Overlay);
+                    let _ = win.set_title("");
+                }
+            }
+
+            let _ = setup_tray(app.handle());
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let app = window.app_handle();
+                let settings = storage::load_settings();
+                let quitting = app
+                    .try_state::<AppState>()
+                    .and_then(|s| s.is_quitting.lock().ok().map(|q| *q))
+                    .unwrap_or(false);
+                if !quitting
+                    && settings.minimize_to_tray_on_close
+                    && app.tray_by_id("flowdl-tray").is_some()
+                {
+                    api.prevent_close();
+                    let _ = window.hide();
+                    update_tray_visibility_label(app, false);
+                } else if let Some(state) = app.try_state::<AppState>() {
+                    state.registry.kill_all();
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_platform,
+            get_platform_label,
+            get_app_version,
+            get_release_notes,
+            mark_release_notes_seen,
+            get_settings,
+            save_settings,
+            get_history,
+            add_history_item,
+            remove_history_item,
+            clear_history,
+            get_default_download_dir,
+            select_download_dir,
+            get_clipboard_text,
+            check_file_exists,
+            check_existing_file,
+            delete_file,
+            open_file,
+            show_in_folder,
+            rename_file,
+            check_binaries,
+            download_binaries,
+            update_ytdlp,
+            get_metadata,
+            get_playlist_info,
+            start_download,
+            cancel_download,
+            check_app_update,
+            download_app_update,
+            window_minimize,
+            window_toggle_maximize,
+            window_close,
+        ]);
+
+    let app = builder
+        .build(tauri::generate_context!())
+        .expect("error while building FlowDL");
+
+    app.run(move |app_handle, event| {
+        match event {
+            tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit => {
+                reg_for_exit.kill_all();
+            }
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen { .. } => {
+                if let Some(win) = app_handle.get_webview_window("main") {
+                    let _ = win.unminimize();
+                    let _ = win.show();
+                    let _ = win.set_focus();
+                    update_tray_visibility_label(app_handle, true);
+                }
+            }
+            _ => {
+                let _ = app_handle;
+            }
+        }
+    });
+}

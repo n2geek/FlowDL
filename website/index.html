@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlowDL v2 — Cœur Rust natif &amp; arrivée sur macOS (Apple Silicon &amp; Intel)</title>
+  <meta
+    name="description"
+    content="FlowDL v2 a été entièrement réécrit avec un cœur natif en Rust (Tauri v2) tout en gardant son interface habituelle à l'identique. Zéro Electron, zéro compte, et désormais sur Windows et macOS (Apple Silicon ARM64 &amp; Intel x86_64)."
+  />
+  <meta name="theme-color" content="#05070c" />
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Subtle atmospheric layers -->
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-blue" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-ember" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-violet" aria-hidden="true"></div>
+
+  <!-- NAVIGATION -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#top" class="brand">
+        <img src="logo.png" alt="Logo FlowDL" class="brand-logo" />
+        <span class="brand-name">FlowDL</span>
+        <span class="pill-rust">RUST</span>
+        <span class="pill-version" id="nav-version">v2.0.0</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Navigation principale">
+        <a href="#rust-rewrite">Architecture</a>
+        <a href="#downloads">Téléchargements</a>
+        <a href="#install-guide">Installation</a>
+        <a href="#features">Fonctionnalités</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a
+          href="https://github.com/n2geek/FlowDL"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn btn-ghost"
+          aria-label="Code source sur GitHub"
+        >
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
+          </svg>
+          <span>GitHub</span>
+        </a>
+        <a href="#downloads" class="btn btn-primary btn-sm">Télécharger</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow-row">
+            <span class="badge-announce">
+              <span class="badge-dot"></span>
+              Nouveau · FlowDL <span class="gh-version">v2.0.0</span> est sorti
+            </span>
+            <span class="badge-mac">macOS ARM64 &amp; Intel</span>
+          </div>
+
+          <h1 class="hero-title">
+            Cœur réécrit en <span class="text-rust">Rust</span>.<br />
+            Même interface <span class="text-gradient">familière</span>.<br />
+            Enfin sur macOS.
+          </h1>
+
+          <p class="hero-lead">
+            Exit Electron et les comptes obligatoires. FlowDL conserve <strong>exactement votre interface habituelle</strong> mais remplace Chromium/Node.js par un cœur <strong>100 % Rust (Tauri v2)</strong> ultra-léger — désormais disponible sur <strong>macOS (Apple Silicon &amp; Intel)</strong> et Windows, avec notes de version visuelles intégrées.
+          </p>
+
+          <!-- Smart auto-detected download CTA -->
+          <div class="hero-cta-box">
+            <a id="hero-download-btn" href="https://github.com/n2geek/FlowDL/releases/latest/download/FlowDL_Setup_x64.exe" class="btn btn-primary btn-hero">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span id="hero-download-label">Télécharger FlowDL</span>
+              <span class="hero-dl-meta" id="hero-download-meta">Windows x64</span>
+            </a>
+
+            <div class="hero-cta-sub">
+              <span id="detected-device-pill" class="detected-pill">Détection de votre appareil…</span>
+              <a href="#downloads" class="link-subtle">Autres versions (macOS ARM64, Intel, Portable) →</a>
+            </div>
+          </div>
+
+          <div class="hero-trust">
+            <span>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              Zéro compte, zéro pub
+            </span>
+            <span>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              100% Open-Source (MIT)
+            </span>
+            <span>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              Rendu webview OS natif
+            </span>
+            <span>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              Builds vérifiables GitHub Actions
+            </span>
+          </div>
+        </div>
+
+        <!-- Studio preview mockup -->
+        <div class="hero-visual">
+          <div class="preview-toolbar">
+            <div class="segmented" role="tablist" aria-label="Aperçu de l'interface">
+              <button class="seg-btn active" role="tab" aria-selected="true" data-mockup="mockup.png">Vidéos</button>
+              <button class="seg-btn" role="tab" aria-selected="false" data-mockup="mockup-audio.png">Audio &amp; Tags</button>
+              <button class="seg-btn" role="tab" aria-selected="false" data-mockup="mockup-history.png">Historique</button>
+            </div>
+            <span class="preview-tag">Aperçu UI · <span id="preview-os-label">macOS</span></span>
+          </div>
+
+          <div class="app-window" id="app-window-frame" data-os="mac">
+            <div class="window-chrome">
+              <div class="traffic-lights" aria-hidden="true">
+                <span class="tl tl-red"></span>
+                <span class="tl tl-yellow"></span>
+                <span class="tl tl-green"></span>
+              </div>
+              <div class="window-title">
+                <img src="logo.png" alt="" width="15" height="15" />
+                <span>FlowDL</span>
+                <span class="mini-rust">RUST</span>
+              </div>
+              <div class="win-controls" aria-hidden="true">
+                <span>—</span><span>□</span><span>×</span>
+              </div>
+            </div>
+            <img id="mockup-img" src="mockup.png" alt="Interface de FlowDL v2" class="window-img" />
+          </div>
+          <p class="preview-caption">
+            L'interface exacte que vous connaissez déjà — sans écran de connexion, propulsée par un cœur natif en Rust.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- RUST + GPUI REWRITE STORY -->
+    <section id="rust-rewrite" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <span class="kicker kicker-rust">RÉÉCRITURE COMPLÈTE · V2.0</span>
+          <h2>Pourquoi nous avons abandonné Electron pour <span class="text-rust">Rust + Tauri v2</span></h2>
+          <p>
+            FlowDL v2 garde <strong>à l'identique</strong> son interface fluide et intuitive, tout en éliminant entièrement Node.js et le navigateur Chromium embarqué grâce à un cœur natif en <strong>Rust</strong> utilisant la WebView déjà présente sur votre système (WebView2 sous Windows, WebKit sous macOS).
+          </p>
+        </div>
+
+        <div class="compare-grid">
+          <div class="compare-card compare-old">
+            <div class="compare-header">
+              <span class="compare-badge old">FlowDL v1.x · Electron</span>
+              <span class="compare-status">Archivé</span>
+            </div>
+            <ul class="compare-list">
+              <li>
+                <strong>Runtime Chromium + Node.js</strong>
+                <span>Embarque un navigateur complet en arrière-plan pour afficher 5 onglets.</span>
+              </li>
+              <li>
+                <strong>Windows uniquement</strong>
+                <span>Support macOS retiré ; FFmpeg Intel téléchargé même sur puce Apple Silicon.</span>
+              </li>
+              <li>
+                <strong>Connexion obligatoire</strong>
+                <span>Compte site web, vérification e-mail, PHP/MySQL et deep-link <code>flowdl://</code> requis.</span>
+              </li>
+              <li>
+                <strong>Vérification TLS désactivée</strong>
+                <span>Contourner les certificats expirés réduisait la sécurité des requêtes.</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="compare-card compare-new">
+            <div class="compare-header">
+              <span class="compare-badge new">FlowDL v2.0 · Rust + Tauri v2</span>
+              <span class="compare-status new">Actuel</span>
+            </div>
+            <ul class="compare-list">
+              <li>
+                <strong>Cœur natif Rust + WebView système</strong>
+                <span>Plus de Chromium embarqué : WebView2 (Windows) et WebKit (macOS), binaire beaucoup plus compact.</span>
+              </li>
+              <li>
+                <strong>macOS Apple Silicon &amp; Intel + Windows</strong>
+                <span>Binaires <code>yt-dlp</code> et <code>FFmpeg</code> téléchargés pour votre exacte architecture CPU.</span>
+              </li>
+              <li>
+                <strong>Zéro compte, utilisation immédiate</strong>
+                <span>Installez, ouvrez, collez un lien. Aucun serveur tiers ni collecte de données.</span>
+              </li>
+              <li>
+                <strong>TLS natif &amp; builds transparents</strong>
+                <span>Schannel (Windows) / Security.framework (macOS), releases &amp; SHA-256 via GitHub Actions.</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="pillars-grid">
+          <div class="pillar">
+            <div class="pillar-icon rust">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </div>
+            <h3>Exécution Rust pure</h3>
+            <p>Mémoire sûre, concurrence Tokio pour ne jamais figer l'interface pendant un téléchargement ou une fusion FFmpeg.</p>
+          </div>
+          <div class="pillar">
+            <div class="pillar-icon blue">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>
+            </div>
+            <h3>Apple Silicon natif</h3>
+            <p>Compilé sur <code>macos-14</code> pour puces M1, M2, M3 et M4, et sur <code>macos-15-intel</code> pour les Mac x86_64.</p>
+          </div>
+          <div class="pillar">
+            <div class="pillar-icon cyan">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <h3>Sans quarantaine interne</h3>
+            <p>FlowDL retire automatiquement l'attribut Gatekeeper de <code>yt-dlp</code> et <code>FFmpeg</code> après leur installation sur macOS.</p>
+          </div>
+          <div class="pillar">
+            <div class="pillar-icon violet">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            </div>
+            <h3>Migration transparente</h3>
+            <p>Sur Windows comme sur macOS, vos préférences et votre historique Electron v1 sont importés automatiquement au premier lancement.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DOWNLOAD HUB -->
+    <section id="downloads" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="kicker">TÉLÉCHARGEMENTS OFFICIELS · <span class="gh-version">v2.0.0</span></span>
+          <h2>Choisissez votre plateforme et votre processeur</h2>
+          <p>
+            Tous les fichiers sont compilés automatiquement par <strong>GitHub Actions</strong> directement depuis le code source public, sans intermédiaire ni compte requis.
+          </p>
+        </div>
+
+        <div class="dl-grid">
+          <!-- macOS Apple Silicon -->
+          <article class="dl-card" data-platform-card="mac-arm64">
+            <div class="dl-card-top">
+              <div class="dl-os-icon mac">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+                  <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.58.68-1.1 1.79-.96 2.84 1.04.08 2.08-.52 2.72-1.3"/>
+                </svg>
+              </div>
+              <span class="dl-recommended-badge">Recommandé pour vous</span>
+            </div>
+            <h3>macOS Apple Silicon</h3>
+            <p class="dl-arch">ARM64 · Mac M1, M2, M3, M4</p>
+            <p class="dl-req">macOS 12 Monterey ou plus récent · Image disque <code>.dmg</code></p>
+            <div class="dl-file-info">
+              <span class="mono" id="file-mac-arm64">FlowDL-macOS-arm64.dmg</span>
+              <span class="dl-size" id="size-mac-arm64">—</span>
+            </div>
+            <a
+              id="btn-mac-arm64"
+              href="https://github.com/n2geek/FlowDL/releases/latest/download/FlowDL-macOS-arm64.dmg"
+              class="btn btn-primary btn-block"
+            >Télécharger (.dmg)</a>
+            <div class="dl-alt-links">
+              <a id="zip-mac-arm64" href="https://github.com/n2geek/FlowDL/releases/latest/download/FlowDL-macOS-arm64.zip">Archive .zip</a>
+              <span>·</span>
+              <a href="#install-guide" data-jump-guide="mac-arm64">Guide d'installation</a>
+            </div>
+          </article>
+
+          <!-- macOS Intel -->
+          <article class="dl-card" data-platform-card="mac-x64">
+            <div class="dl-card-top">
+              <div class="dl-os-icon mac">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+                  <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.58.68-1.1 1.79-.96 2.84 1.04.08 2.08-.52 2.72-1.3"/>
+                </svg>
+              </div>
+              <span class="dl-recommended-badge">Recommandé pour vous</span>
+            </div>
+            <h3>macOS Intel</h3>
+            <p class="dl-arch">x86_64 · Mac Intel (2020 et avant)</p>
+            <p class="dl-req">macOS 12 Monterey ou plus récent · Image disque <code>.dmg</code></p>
+            <div class="dl-file-info">
+              <span class="mono" id="file-mac-x64">FlowDL-macOS-x64.dmg</span>
+              <span class="dl-size" id="size-mac-x64">—</span>
+            </div>
+            <a
+              id="btn-mac-x64"
+              href="https://github.com/n2geek/FlowDL/releases/latest/download/FlowDL-macOS-x64.dmg"
+              class="btn btn-secondary btn-block"
+            >Télécharger (.dmg)</a>
+            <div class="dl-alt-links">
+              <a id="zip-mac-x64" href="https://github.com/n2geek/FlowDL/releases/latest/download/FlowDL-macOS-x64.zip">Archive .zip</a>
+              <span>·</span>
+              <a href="#install-guide" data-jump-guide="mac-x64">Guide d'installation</a>
+            </div>
+          </article>
+
+          <!-- Windows x64 -->
+          <article class="dl-card" data-platform-card="win-x64">
+            <div class="dl-card-top">
+              <div class="dl-os-icon win">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+                  <path d="M0 3.449L9.75 2.1v9.451H0m10.949-9.602L24 0v11.4H10.949M0 12.6h9.75v9.451L0 20.699M10.949 12.6H24V24l-12.9-1.801"/>
+                </svg>
+              </div>
+              <span class="dl-recommended-badge">Recommandé pour vous</span>
+            </div>
+            <h3>Windows 10 / 11</h3>
+            <p class="dl-arch">x64 · 64-bit Installateur</p>
+            <p class="dl-req">Assistant Inno Setup avec raccourcis &amp; mise à jour propre.</p>
+            <div class="dl-file-info">
+              <span class="mono" id="file-win-x64">FlowDL_Setup_x64.exe</span>
+              <span class="dl-size" id="size-win-x64">—</span>
+            </div>
+            <a
+              id="btn-win-x64"
+              href="https://github.com/n2geek/FlowDL/releases/latest/download/FlowDL_Setup_x64.exe"
+              class="btn btn-secondary btn-block"
+            >Télécharger (.exe)</a>
+            <div class="dl-alt-links">
+              <a id="zip-win-x64" href="https://github.com/n2geek/FlowDL/releases/latest/download/FlowDL-Windows-x64-portable.zip">Version portable (.zip)</a>
+              <span>·</span>
+              <a href="#install-guide" data-jump-guide="win-x64">Guide d'installation</a>
+            </div>
+          </article>
+        </div>
+
+        <!-- Helper strip: which Mac chip do I have + SHA256 -->
+        <div class="helper-strip">
+          <div class="helper-item">
+            <span class="helper-icon">⌘</span>
+            <div>
+              <strong>Apple Silicon ou Intel ?</strong>
+              <p>Sur Mac, cliquez sur <strong>le menu Apple (en haut à gauche) → À propos de ce Mac</strong>. Si la ligne indique <em>« Puce Apple M1 / M2 / M3 / M4 »</em>, prenez <strong>ARM64</strong>. Si vous voyez <em>« Processeur Intel »</em>, prenez <strong>Intel x86_64</strong>.</p>
+            </div>
+          </div>
+          <div class="helper-item helper-checksums">
+            <div>
+              <strong>Vérifier l'intégrité (SHA-256)</strong>
+              <p>Chaque release publie les empreintes officielles pour contrôler votre téléchargement.</p>
+            </div>
+            <div class="helper-links">
+              <a id="link-sha256" href="https://github.com/n2geek/FlowDL/releases/latest/download/SHA256SUMS.txt" class="btn btn-ghost btn-sm">SHA256SUMS.txt</a>
+              <a id="link-all-releases" href="https://github.com/n2geek/FlowDL/releases" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">Toutes les releases ↗</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISUAL STEP-BY-STEP INSTALLATION & SECURITY GUIDE -->
+    <section id="install-guide" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <span class="kicker">INSTALLATION GUIDÉE &amp; SÉCURITÉ</span>
+          <h2>Première ouverture sans blocage, étape par étape</h2>
+          <p>
+            FlowDL étant gratuit, open-source et sans certificat payant Apple ou Microsoft, votre système affiche un avertissement de sécurité la toute première fois. Voici exactement comment le passer en <strong>15 secondes</strong> selon votre appareil.
+          </p>
+        </div>
+
+        <div class="guide-tabs" role="tablist" aria-label="Choisir votre système">
+          <button class="guide-tab active" role="tab" aria-selected="true" data-guide="mac-arm64">
+            macOS Apple Silicon (M1–M4)
+          </button>
+          <button class="guide-tab" role="tab" aria-selected="false" data-guide="mac-x64">
+            macOS Intel (x86_64)
+          </button>
+          <button class="guide-tab" role="tab" aria-selected="false" data-guide="win-x64">
+            Windows 10 / 11 (x64)
+          </button>
+        </div>
+
+        <!-- MAC GUIDE (shared visual flow for arm64 & x64 with dynamic filename!) -->
+        <div class="guide-panel active" id="guide-panel-mac">
+          <div class="steps-grid">
+            <!-- Step 1 & 2: DMG Drag & Drop -->
+            <div class="step-card">
+              <div class="step-num">1</div>
+              <h3>Ouvrez l'image disque et glissez FlowDL</h3>
+              <p>
+                Double-cliquez sur <code id="guide-dmg-name">FlowDL-macOS-arm64.dmg</code>, puis glissez <strong>FlowDL.app</strong> dans le raccourci <strong>Applications</strong>.
+              </p>
+              <div class="visual-mockup mac-dmg-mock" aria-hidden="true">
+                <div class="mock-titlebar">
+                  <span class="tl tl-red"></span><span class="tl tl-yellow"></span><span class="tl tl-green"></span>
+                  <span class="mock-title">FlowDL Installer</span>
+                </div>
+                <div class="dmg-stage">
+                  <div class="dmg-item">
+                    <img src="logo.png" alt="" class="dmg-icon" />
+                    <span>FlowDL.app</span>
+                  </div>
+                  <div class="dmg-arrow">
+                    <svg viewBox="0 0 60 20" width="60" height="20" fill="none">
+                      <path d="M2 10H52M52 10L44 4M52 10L44 16" stroke="#22d3ee" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4"/>
+                    </svg>
+                    <small>Glisser</small>
+                  </div>
+                  <div class="dmg-item">
+                    <div class="dmg-folder">A</div>
+                    <span>Applications</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 3: Gatekeeper visual bypass -->
+            <div class="step-card step-highlight">
+              <div class="step-num">2</div>
+              <h3>Si macOS bloque la 1ʳᵉ ouverture</h3>
+              <p>
+                Lancez FlowDL depuis le Launchpad ou Applications. Cliquez sur <strong>Terminé</strong> si une alerte apparaît, puis ouvrez <strong>Réglages Système → Confidentialité et sécurité</strong>, descendez jusqu'en bas et cliquez sur <strong>Ouvrir quand même</strong>.
+              </p>
+              <div class="visual-mockup mac-settings-mock" aria-hidden="true">
+                <div class="settings-sidebar">
+                  <div class="s-dot"></div>
+                  <div class="s-item"></div>
+                  <div class="s-item"></div>
+                  <div class="s-item active">Confidentialité<br/>et sécurité</div>
+                  <div class="s-item"></div>
+                </div>
+                <div class="settings-body">
+                  <div class="s-sec-title">Sécurité</div>
+                  <div class="s-alert-box">
+                    <div class="s-alert-text">
+                      <strong>« FlowDL »</strong> a été bloqué pour protéger votre Mac car son développeur n'est pas identifié.
+                    </div>
+                    <span class="s-btn-allow pulse-ring">Ouvrir quand même</span>
+                  </div>
+                  <div class="s-hint">macOS 15 Sequoia / 14 Sonoma · Un mot de passe admin est demandé une seule fois.</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 4: Express Terminal Method -->
+            <div class="step-card">
+              <div class="step-num opt">OU</div>
+              <h3>Méthode express (Terminal, 1 ligne)</h3>
+              <p>
+                Vous préférez aller encore plus vite ? Après avoir copié <strong>FlowDL.app</strong> dans Applications, ouvrez <strong>Terminal</strong> et collez cette commande qui retire l'attribut de quarantaine :
+              </p>
+              <div class="terminal-box">
+                <div class="terminal-head">
+                  <span class="tl tl-red"></span><span class="tl tl-yellow"></span><span class="tl tl-green"></span>
+                  <span class="terminal-title">zsh — Terminal</span>
+                </div>
+                <div class="terminal-body">
+                  <code id="mac-xattr-cmd">xattr -dr com.apple.quarantine /Applications/FlowDL.app</code>
+                  <button class="btn-copy" type="button" data-copy-target="mac-xattr-cmd">Copier</button>
+                </div>
+              </div>
+              <p class="step-tip">
+                <strong>Anciens macOS (Ventura / Monterey) :</strong> vous pouvez aussi simplement faire <strong>Clic droit → Ouvrir</strong> sur FlowDL.app dans le Finder.
+              </p>
+            </div>
+
+            <!-- Step 5: First launch auto-setup -->
+            <div class="step-card">
+              <div class="step-num">3</div>
+              <h3>Prêt instantanément</h3>
+              <p>
+                Au tout premier démarrage, FlowDL télécharge automatiquement <code>yt-dlp</code> et la version native de <code>FFmpeg</code> adaptée à votre processeur (<strong id="guide-mac-arch-label">Apple Silicon ARM64</strong>).
+              </p>
+              <div class="visual-mockup ready-mock" aria-hidden="true">
+                <div class="ready-row">
+                  <span class="ready-check">✓</span>
+                  <span>yt-dlp_macos</span>
+                  <span class="mono muted">exécutable</span>
+                </div>
+                <div class="ready-row">
+                  <span class="ready-check">✓</span>
+                  <span id="guide-ffmpeg-label">ffmpeg-macos-arm64</span>
+                  <span class="mono muted">natif</span>
+                </div>
+                <div class="ready-row">
+                  <span class="ready-check">✓</span>
+                  <span>Quarantaine retirée</span>
+                  <span class="mono muted">prêt</span>
+                </div>
+                <div class="ready-bar"><span></span></div>
+              </div>
+              <p class="step-tip">Aucune création de compte. Aucune extension à installer.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- WINDOWS GUIDE -->
+        <div class="guide-panel" id="guide-panel-win">
+          <div class="steps-grid">
+            <div class="step-card">
+              <div class="step-num">1</div>
+              <h3>Lancez l'installateur</h3>
+              <p>
+                Exécutez <code>FlowDL_Setup_x64.exe</code>. Si une ancienne version de FlowDL tourne en arrière-plan, l'assistant la ferme proprement avant la mise à jour.
+              </p>
+              <div class="visual-mockup win-file-mock" aria-hidden="true">
+                <div class="win-file-row">
+                  <img src="logo.png" alt="" width="34" height="34" />
+                  <div>
+                    <strong>FlowDL_Setup_x64.exe</strong>
+                    <span>Installateur Windows · 64-bit (Inno Setup)</span>
+                  </div>
+                </div>
+                <div class="win-alt-note">
+                  Préférez sans installation ? Décompressez <code>FlowDL-Windows-x64-portable.zip</code> et ouvrez <code>FlowDL.exe</code>.
+                </div>
+              </div>
+            </div>
+
+            <div class="step-card step-highlight">
+              <div class="step-num">2</div>
+              <h3>Passer Windows SmartScreen</h3>
+              <p>
+                Si un écran bleu <em>« Windows a protégé votre ordinateur »</em> apparaît, cliquez sur <strong>Informations complémentaires</strong>, puis sur le bouton <strong>Exécuter quand même</strong>.
+              </p>
+              <div class="visual-mockup smartscreen-mock" aria-hidden="true">
+                <div class="ss-title">Windows a protégé votre ordinateur</div>
+                <div class="ss-desc">Microsoft Defender SmartScreen a empêché le démarrage d'une application non reconnue.</div>
+                <div class="ss-link">1. Informations complémentaires</div>
+                <div class="ss-actions">
+                  <span class="ss-btn-run pulse-ring">2. Exécuter quand même</span>
+                  <span class="ss-btn-cancel">Ne pas exécuter</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="step-card">
+              <div class="step-num">3</div>
+              <h3>Choisissez le dossier et terminez</h3>
+              <p>
+                Conservez le dossier recommandé (aucun droit administrateur obligatoire) et cochez le raccourci Bureau si souhaité. Vos réglages et l'historique de la v1 sont repris automatiquement.
+              </p>
+              <div class="visual-mockup ready-mock" aria-hidden="true">
+                <div class="ready-row"><span class="ready-check">✓</span><span>Raccourcis Menu Démarrer &amp; Bureau</span></div>
+                <div class="ready-row"><span class="ready-check">✓</span><span>Import automatique v1 (Electron)</span></div>
+                <div class="ready-row"><span class="ready-check">✓</span><span>Icône dans la zone de notification</span></div>
+              </div>
+            </div>
+
+            <div class="step-card">
+              <div class="step-num">4</div>
+              <h3>Configuration automatique des moteurs</h3>
+              <p>
+                Au premier lancement, FlowDL télécharge silencieusement <code>yt-dlp.exe</code> et <code>FFmpeg 64-bit</code>. Ensuite, aucune fenêtre noire ne s'ouvre jamais lors de vos téléchargements.
+              </p>
+              <div class="visual-mockup ready-mock" aria-hidden="true">
+                <div class="ready-row"><span class="ready-check">✓</span><span>yt-dlp.exe</span><span class="mono muted">prêt</span></div>
+                <div class="ready-row"><span class="ready-check">✓</span><span>ffmpeg.exe (x64)</span><span class="mono muted">prêt</span></div>
+                <div class="ready-row"><span class="ready-check">✓</span><span>TLS natif Schannel</span><span class="mono muted">actif</span></div>
+                <div class="ready-bar"><span></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEATURES -->
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="kicker">FONCTIONNALITÉS</span>
+          <h2>Tout ce qu'il faut, rien de superflu</h2>
+          <p>Pensé pour télécharger vite, proprement et sans jamais quitter votre flux.</p>
+        </div>
+
+        <div class="features-grid">
+          <div class="feat-card">
+            <div class="feat-icon blue"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/></svg></div>
+            <h3>Vidéos jusqu'en 4K</h3>
+            <p>MP4, MKV ou WebM. Choisissez Max HQ, 4K, 1080p, 720p ou 480p en un seul clic. Assemblage audio/vidéo géré automatiquement par FFmpeg.</p>
+          </div>
+          <div class="feat-card">
+            <div class="feat-icon violet"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+            <h3>Audio HD &amp; tags ID3</h3>
+            <p>MP3 (320/192/128 kbps), M4A, FLAC sans perte, WAV et Opus, avec intégration auto des métadonnées et pochettes d'album.</p>
+          </div>
+          <div class="feat-card">
+            <div class="feat-icon cyan"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></div>
+            <h3>Playlists &amp; sets complets</h3>
+            <p>Détection auto des playlists YouTube et sets SoundCloud avec recherche intégrée et cases à cocher pour choisir vos titres.</p>
+          </div>
+          <div class="feat-card">
+            <div class="feat-icon rust"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></div>
+            <h3>Renommage intelligent</h3>
+            <p>Suppression automatique des émojis, accents et caractères interdits, suggestion <em>« Titre - Artiste »</em> en un clic et gestion des doublons.</p>
+          </div>
+          <div class="feat-card">
+            <div class="feat-icon emerald"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></div>
+            <h3>Miniatures HD</h3>
+            <p>Prévisualisation instantanée et extraction en JPG, PNG ou WebP avec secours HTTP direct si le flux l'exige.</p>
+          </div>
+          <div class="feat-card">
+            <div class="feat-icon blue"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
+            <h3>Barre système &amp; historique</h3>
+            <p>Reste discret dans la barre de menu macOS ou la zone de notification Windows. Historique filtrable avec ouverture directe Finder / Explorateur.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="section section-alt">
+      <div class="container faq-wrap">
+        <div class="section-head">
+          <span class="kicker">QUESTIONS FRÉQUENTES</span>
+          <h2>Tout ce que vous devez savoir</h2>
+        </div>
+
+        <details class="faq-item" open>
+          <summary>Faut-il créer un compte pour utiliser FlowDL v2 ?</summary>
+          <p>Non. Le système de compte a été <strong>supprimé partout</strong> — dans l'application comme sur ce site. Tous les téléchargements sont directs, gratuits et sans inscription.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Pourquoi macOS ou Windows affiche-t-il un avertissement à la première ouverture ?</summary>
+          <p>FlowDL est un projet indépendant gratuit et open-source. Il ne possède pas encore de certificat payant Apple Developer ID (99 $/an) ni de signature Microsoft EV. L'application macOS est signée en mode <em>ad-hoc</em> pour fonctionner sur Apple Silicon. Vous pouvez inspecter l'intégralité du code et des builds dans <a href="https://github.com/n2geek/FlowDL/actions" target="_blank" rel="noopener noreferrer">GitHub Actions</a> et vérifier les empreintes <code>SHA256SUMS.txt</code>.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Comment savoir si j'ai un Mac Apple Silicon (ARM64) ou Intel (x86_64) ?</summary>
+          <p>Cliquez sur <strong>le menu Apple</strong> en haut à gauche → <strong>À propos de ce Mac</strong>. Si la ligne indique <em>Puce Apple M1/M2/M3/M4</em>, téléchargez <strong>macOS Apple Silicon (ARM64)</strong>. Si elle indique <em>Processeur Intel</em>, choisissez <strong>macOS Intel (x86_64)</strong>.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Quelles plateformes sont supportées ?</summary>
+          <p>YouTube (vidéos, Shorts, playlists), TikTok, Twitch (clips et VOD), Instagram (Reels, posts), SoundCloud (pistes, sets, pochettes), Vimeo, X / Twitter, Dailymotion et plus de 1000 sites compatibles avec <code>yt-dlp</code>. Les contenus privés ne sont pas pris en charge.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Comment mettre à jour FlowDL et yt-dlp ?</summary>
+          <p>FlowDL vérifie automatiquement les nouvelles releases sur GitHub et vous propose de télécharger l'installateur ou le <code>.dmg</code> adapté à votre processeur. Depuis <strong>Paramètres → Moteurs &amp; Maintenance</strong>, vous pouvez aussi actualiser <code>yt-dlp</code> en un clic à tout moment.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="logo.png" alt="" width="24" height="24" />
+        <div>
+          <strong>FlowDL <span class="gh-version">v2.0.0</span></strong>
+          <span>Réécrit en Rust (Tauri v2) · Windows &amp; macOS · Licence MIT</span>
+        </div>
+      </div>
+      <div class="footer-links">
+        <a href="#downloads">Télécharger</a>
+        <a href="#install-guide">Guide macOS &amp; Windows</a>
+        <a href="https://github.com/n2geek/FlowDL" target="_blank" rel="noopener noreferrer">Code source GitHub</a>
+        <a href="https://github.com/n2geek/FlowDL/issues" target="_blank" rel="noopener noreferrer">Signaler un bug</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

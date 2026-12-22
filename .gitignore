@@ -1,0 +1,30 @@
+# Rust & Tauri build artifacts
+/target/
+src-tauri/target/
+src-tauri/gen/
+**/*.rs.bk
+
+# Downloaded runtime binaries
+/bin/
+
+# Logs
+*.log
+
+# Legacy / local server secrets & venvs
+server/.env
+server/config.json
+server/data/
+server/storage/
+server/.venv/
+server/__pycache__/
+server/**/__pycache__/
+server/.pytest_cache/
+website/api/config.local.php
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.gemini/
+.idea/
+.vscode/
+.pytest_cache/

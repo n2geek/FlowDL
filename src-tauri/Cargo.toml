@@ -1,0 +1,51 @@
+[package]
+name = "flowdl"
+version = "2.0.0"
+edition = "2024"
+authors = ["n2geek"]
+description = "Un téléchargeur média moderne et ultra-rapide basé sur yt-dlp"
+license = "MIT"
+repository = "https://github.com/n2geek/FlowDL"
+
+[lib]
+name = "flowdl_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "FlowDL"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2.8.1", features = [] }
+
+[dependencies]
+tauri = { version = "2.13.1", features = ["tray-icon", "image-png", "image-ico"] }
+tauri-plugin-dialog = "2.9.0"
+tauri-plugin-notification = "2.8.1"
+tauri-plugin-single-instance = "2.5.5"
+tauri-plugin-clipboard-manager = "2.5.0"
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "process", "io-util", "fs", "sync", "time", "macros"] }
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "charset", "http2", "system-proxy", "json", "stream"] }
+futures-util = "0.3"
+url = "2"
+regex = "1"
+unicode-normalization = "0.1"
+directories = "6.0.0"
+open = "5.4.5"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+tar = "0.4"
+flate2 = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
