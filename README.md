@@ -20,12 +20,13 @@ FlowDL v2 conserve **exactement l'interface habituelle** (onglets Vidéos, Audio
    - `tauri.conf.json` lit automatiquement `"version": "../package.json"`.
    - Rust embarque automatiquement `releaseNotes` pour la fenêtre *« Nouveautés »* au premier lancement.
    - GitHub Actions (`packaging/generate_release_notes.py`) génère automatiquement `release-notes.json` (avec URLs d'images absolues) et la description Markdown de la GitHub Release.
-3. Commitez, taguez et poussez :
+3. Commitez, taguez et poussez **uniquement le nouveau tag** :
    ```bash
    git add .
    git commit -m "chore: release v2.0.1"
-   git tag v2.0.1
-   git push origin main --tags
+   git tag -a v2.0.1 -m "FlowDL v2.0.1"
+   git push origin main
+   git push origin refs/tags/v2.0.1
    ```
 
 GitHub Actions compile et publie automatiquement :
@@ -38,14 +39,38 @@ GitHub Actions compile et publie automatiquement :
 
 ---
 
-## Développement local
+## Développement local (macOS & Windows)
 
+### Installation rapide sur macOS (Apple Silicon / Intel)
+```bash
+# 1. Outils Apple & Rust
+xcode-select --install
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+
+# 2. Cloner le dépôt officiel
+git clone https://github.com/n2geek/FlowDL.git
+cd FlowDL
+
+# 3. Tests unitaires & build release natif
+cargo test --manifest-path src-tauri/Cargo.toml
+cargo build --manifest-path src-tauri/Cargo.toml --release
+
+# 4. (Optionnel) Créer le .app / .dmg / .zip localement (M1–M4)
+chmod +x packaging/macos/package_macos.sh
+./packaging/macos/package_macos.sh aarch64-apple-darwin arm64 2.0.0
+```
+*(Les instructions spécifiques pour Antigravity sont dans `AGENTS.md`, chargé automatiquement à l'ouverture du dépôt.)*
+
+### Commandes générales
 ```bash
 # Tests unitaires Rust
 cargo test --manifest-path src-tauri/Cargo.toml
 
 # Build release optimisé
 cargo build --manifest-path src-tauri/Cargo.toml --release
+
+# Vérification syntaxe JS
+node --check ui/renderer.js && node --check ui/api-bridge.js && node --check website/app.js
 ```
 
 ---
