@@ -156,7 +156,6 @@ html.is-win .label-mac {
   background: var(--bg-pane);
   border-bottom: 1px solid var(--line);
   padding: 0 16px;
-  transition: padding-left 0.18s ease;
   position: relative;
   z-index: 100;
 }

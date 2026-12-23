@@ -1,37 +1,21 @@
 {
   "name": "flowdl",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Téléchargeur vidéo, audio et miniature pour macOS et Windows.",
   "license": "MIT",
   "releaseNotes": {
-    "title": "Nouveau design plus sobre",
-    "subtitle": "Interface repensée, navigation centrée et mode discret sur macOS.",
+    "title": "Correction de bugs mineurs",
+    "subtitle": "Ajustements visuels et icônes sur macOS.",
     "date": "2026-12-23",
-    "heroImage": "assets/release/v2.1-app.png",
-    "highlights": [
-      {
-        "tag": "Design",
-        "tagType": "new",
-        "icon": "sparkles",
-        "title": "Interface épurée",
-        "description": "Police Poppins, navigation centrée et boutons macOS alignés.",
-        "image": ""
-      },
-      {
-        "tag": "macOS",
-        "tagType": "improved",
-        "icon": "eye-off",
-        "title": "Masquer du Dock",
-        "description": "FlowDL reste ouvert dans la barre des menus sans apparaître dans le Dock.",
-        "image": "assets/release/v2.1-settings.png"
-      }
-    ],
+    "heroImage": "",
+    "highlights": [],
     "improvements": [
-      "Marge gauche retirée automatiquement en plein écran sur macOS.",
-      "Textes raccourcis et écrans plus lisibles."
+      "Icône du Dock harmonisée au format macOS.",
+      "Icône de la barre des menus redimensionnée."
     ],
     "fixes": [
-      "Positionnement des boutons de fenêtre sur macOS."
+      "Alignement vertical des boutons de fenêtre sur macOS.",
+      "Décalage immédiat du logo en quittant le mode plein écran."
     ]
   }
 }

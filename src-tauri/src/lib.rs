@@ -35,6 +35,34 @@ pub fn send_native_notification(app: &AppHandle, title: &str, body: &str) {
     let _ = app.notification().builder().title(title).body(body).show();
 }
 
+#[cfg(target_os = "macos")]
+fn schedule_fullscreen_recheck(window: tauri::WebviewWindow) {
+    let app = window.app_handle().clone();
+    tauri::async_runtime::spawn(async move {
+        for delay_ms in [60_u64, 180, 420, 750, 1100] {
+            tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
+            let fs = window.is_fullscreen().unwrap_or(false);
+            if let Some(state) = app.try_state::<AppState>() {
+                let prev = state.is_fullscreen.swap(fs, Ordering::Relaxed);
+                if prev != fs {
+                    let _ = app.emit("window-fullscreen", fs);
+                }
+            }
+        }
+    });
+}
+
+fn check_and_emit_fullscreen(window: &tauri::WebviewWindow) {
+    let app = window.app_handle();
+    let fs = window.is_fullscreen().unwrap_or(false);
+    if let Some(state) = app.try_state::<AppState>() {
+        let prev = state.is_fullscreen.swap(fs, Ordering::Relaxed);
+        if prev != fs {
+            let _ = app.emit("window-fullscreen", fs);
+        }
+    }
+}
+
 fn build_tray_icon_image() -> Option<Image<'static>> {
     #[cfg(target_os = "macos")]
     let raw: &[u8] = include_bytes!("../icons/iconeTemplate.png");
@@ -657,7 +685,7 @@ pub fn run() {
                     .title("")
                     .title_bar_style(tauri::TitleBarStyle::Overlay)
                     .hidden_title(true)
-                    .traffic_light_position(tauri::LogicalPosition::new(18.0, 27.0));
+                    .traffic_light_position(tauri::LogicalPosition::new(18.0, 23.5));
                 #[cfg(not(target_os = "macos"))]
                 let win_builder = win_builder.decorations(false);
                 win_builder.build()?;
@@ -685,13 +713,15 @@ pub fn run() {
                 }
             }
             WindowEvent::Resized(_) => {
-                let app = window.app_handle();
-                let fs = window.is_fullscreen().unwrap_or(false);
-                if let Some(state) = app.try_state::<AppState>() {
-                    let prev = state.is_fullscreen.swap(fs, Ordering::Relaxed);
-                    if prev != fs {
-                        let _ = app.emit("window-fullscreen", fs);
-                    }
+                if let Some(win) = window.app_handle().get_webview_window(window.label()) {
+                    check_and_emit_fullscreen(&win);
+                    #[cfg(target_os = "macos")]
+                    schedule_fullscreen_recheck(win);
+                }
+            }
+            WindowEvent::Moved(_) | WindowEvent::Focused(_) => {
+                if let Some(win) = window.app_handle().get_webview_window(window.label()) {
+                    check_and_emit_fullscreen(&win);
                 }
             }
             _ => {}

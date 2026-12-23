@@ -34,9 +34,26 @@
     })
     .catch(() => {});
 
-  invoke('is_fullscreen')
-    .then((fs) => applyFullscreenClass(fs))
-    .catch(() => {});
+  function syncFullscreen() {
+    if (document.documentElement.classList.contains('is-mac')) {
+      const likelyFs =
+        window.innerWidth >= window.screen.width - 2 &&
+        window.innerHeight >= window.screen.height - 60;
+      if (!likelyFs && document.documentElement.classList.contains('is-fullscreen')) {
+        applyFullscreenClass(false);
+      }
+    }
+    invoke('is_fullscreen')
+      .then((fs) => applyFullscreenClass(fs))
+      .catch(() => {});
+  }
+
+  syncFullscreen();
+  window.addEventListener('resize', syncFullscreen);
+  window.addEventListener('focus', syncFullscreen);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) syncFullscreen();
+  });
 
   trackListen('window-fullscreen', (fs) => applyFullscreenClass(fs));
 
