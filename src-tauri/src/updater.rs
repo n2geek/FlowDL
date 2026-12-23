@@ -208,7 +208,7 @@ pub async fn download_and_launch_update(
     #[cfg(target_os = "windows")]
     {
         let app_quit = app.clone();
-        tokio::spawn(async move {
+        tauri::async_runtime::spawn(async move {
             tokio::time::sleep(std::time::Duration::from_millis(800)).await;
             app_quit.exit(0);
         });

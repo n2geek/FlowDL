@@ -1,5 +1,21 @@
 [
   {
+    "version": "2.2.1",
+    "title": "Correction d'un crash au téléchargement",
+    "subtitle": "Correctif critique sur Windows et macOS pour tous les modes.",
+    "date": "2026-12-23",
+    "heroImage": "",
+    "highlights": [],
+    "improvements": [
+      "Lecture plus robuste des retours sur Windows (accents et délais d'attente).",
+      "Affichage immédiat du message de protection pour les contenus non téléchargeables."
+    ],
+    "fixes": [
+      "Crash instantané à chaque lancement de téléchargement sur Windows et macOS.",
+      "Protection renforcée contre les fermetures inattendues lors des notifications."
+    ]
+  },
+  {
     "version": "2.2.0",
     "title": "File intelligente et reprise",
     "subtitle": "Lancement instantané, gestion de la file, reprise après erreur et session navigateur.",

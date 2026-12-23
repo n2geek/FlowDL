@@ -1,53 +1,69 @@
 {
   "name": "flowdl",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Téléchargeur vidéo, audio et miniature pour macOS et Windows.",
   "license": "MIT",
   "releaseNotes": {
-    "version": "2.2.0",
-    "title": "File intelligente et reprise",
-    "subtitle": "Lancement instantané, gestion de la file, reprise après erreur et session navigateur.",
+    "version": "2.2.1",
+    "title": "Correction d'un crash au téléchargement",
+    "subtitle": "Correctif critique sur Windows et macOS pour tous les modes.",
     "date": "2026-12-23",
-    "heroImage": "assets/release/v2.2-queue.png",
-    "highlights": [
-      {
-        "tag": "Nouveau",
-        "tagType": "new",
-        "icon": "sparkles",
-        "title": "Affichage instantané et progression fluide",
-        "description": "Chaque tâche apparaît dès le clic avec un aperçu animé et son étape en direct (titre, pochette, téléchargement, conversion).",
-        "image": ""
-      },
-      {
-        "tag": "File",
-        "tagType": "improved",
-        "icon": "list",
-        "title": "File intelligente et reprise",
-        "description": "Limite de téléchargements simultanés, bouton Réessayer pour reprendre après une coupure et nettoyage des tâches terminées.",
-        "image": ""
-      },
-      {
-        "tag": "Accès",
-        "tagType": "new",
-        "icon": "user",
-        "title": "Session navigateur en un choix",
-        "description": "Sélectionnez votre navigateur dans Paramètres pour récupérer les contenus soumis à une limite d'âge ou réservés aux membres.",
-        "image": "assets/release/v2.2-settings.png"
-      }
-    ],
+    "heroImage": "",
+    "highlights": [],
     "improvements": [
-      "Historique complet des versions et cumul des nouveautés manquées au lancement.",
-      "Animation d'ouverture et transitions fluides entre les onglets.",
-      "Thèmes saisonniers légers pour Noël (jusqu'au 25 décembre) et le Nouvel An (31 décembre et 1er janvier).",
-      "Messages d'erreur précis selon la cause avec action rapide."
+      "Lecture plus robuste des retours sur Windows (accents et délais d'attente).",
+      "Affichage immédiat du message de protection pour les contenus non téléchargeables."
     ],
     "fixes": [
-      "Téléchargements SoundCloud plus fiables avec nouvelles tentatives automatiques.",
-      "Alignement et curseur de la barre de titre corrigés sur Windows.",
-      "Capture d'installation macOS mise à jour avec la nouvelle icône."
+      "Crash instantané à chaque lancement de téléchargement sur Windows et macOS.",
+      "Protection renforcée contre les fermetures inattendues lors des notifications."
     ]
   },
   "releaseHistory": [
+    {
+      "version": "2.2.0",
+      "title": "File intelligente et reprise",
+      "subtitle": "Lancement instantané, gestion de la file, reprise après erreur et session navigateur.",
+      "date": "2026-12-23",
+      "heroImage": "assets/release/v2.2-queue.png",
+      "highlights": [
+        {
+          "tag": "Nouveau",
+          "tagType": "new",
+          "icon": "sparkles",
+          "title": "Affichage instantané et progression fluide",
+          "description": "Chaque tâche apparaît dès le clic avec un aperçu animé et son étape en direct (titre, pochette, téléchargement, conversion).",
+          "image": ""
+        },
+        {
+          "tag": "File",
+          "tagType": "improved",
+          "icon": "list",
+          "title": "File intelligente et reprise",
+          "description": "Limite de téléchargements simultanés, bouton Réessayer pour reprendre après une coupure et nettoyage des tâches terminées.",
+          "image": ""
+        },
+        {
+          "tag": "Accès",
+          "tagType": "new",
+          "icon": "user",
+          "title": "Session navigateur en un choix",
+          "description": "Sélectionnez votre navigateur dans Paramètres pour récupérer les contenus soumis à une limite d'âge ou réservés aux membres.",
+          "image": "assets/release/v2.2-settings.png"
+        }
+      ],
+      "improvements": [
+        "Historique complet des versions et cumul des nouveautés manquées au lancement.",
+        "Animation d'ouverture et transitions fluides entre les onglets.",
+        "Thèmes saisonniers légers pour Noël (jusqu'au 25 décembre) et le Nouvel An (31 décembre et 1er janvier).",
+        "Messages d'erreur précis selon la cause avec action rapide."
+      ],
+      "fixes": [
+        "Téléchargements SoundCloud plus fiables avec nouvelles tentatives automatiques.",
+        "Alignement et curseur de la barre de titre corrigés sur Windows.",
+        "Capture d'installation macOS mise à jour avec la nouvelle icône."
+      ]
+    },
     {
       "version": "2.1.1",
       "title": "Correction de bugs mineurs",

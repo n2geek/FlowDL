@@ -32,7 +32,27 @@ struct AppState {
 }
 
 pub fn send_native_notification(app: &AppHandle, title: &str, body: &str) {
-    let _ = app.notification().builder().title(title).body(body).show();
+    let app_c = app.clone();
+    let title_s = title.to_string();
+    let body_s = body.to_string();
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+        let _ = app_c
+            .notification()
+            .builder()
+            .title(title_s)
+            .body(body_s)
+            .show();
+    }));
+}
+
+fn install_panic_hook() {
+    std::panic::set_hook(Box::new(|info| {
+        let path = platform::app_data_dir().join("crash.log");
+        let ts = models::now_millis();
+        let entry = format!("[{ts}] {info}\n");
+        let _ = std::fs::write(&path, entry);
+        eprintln!("FlowDL panic: {info}");
+    }));
 }
 
 #[cfg(target_os = "macos")]
@@ -550,19 +570,40 @@ fn get_installed_browsers() -> Vec<serde_json::Value> {
         ("opera", "Opera", "/Applications/Opera.app"),
     ];
     #[cfg(target_os = "windows")]
-    let candidates: &[(&str, &str, &str)] = &[
-        ("chrome", "Google Chrome", r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
-        ("edge", "Microsoft Edge", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
-        ("firefox", "Firefox", r"C:\Program Files\Mozilla Firefox\firefox.exe"),
-        ("brave", "Brave", r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe"),
-        ("opera", "Opera", r"C:\Program Files\Opera\opera.exe"),
-    ];
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    let candidates: &[(&str, &str, &str)] = &[
-        ("chrome", "Google Chrome", ""),
-        ("firefox", "Firefox", ""),
-    ];
-
+    let candidates: Vec<(&str, &str, Vec<String>)> = {
+        let local = std::env::var("LOCALAPPDATA").unwrap_or_default();
+        let pf = std::env::var("PROGRAMFILES").unwrap_or_else(|_| r"C:\Program Files".into());
+        let pf86 = std::env::var("PROGRAMFILES(X86)").unwrap_or_else(|_| r"C:\Program Files (x86)".into());
+        vec![
+            ("chrome", "Google Chrome", vec![
+                format!(r"{pf}\Google\Chrome\Application\chrome.exe"),
+                format!(r"{pf86}\Google\Chrome\Application\chrome.exe"),
+                format!(r"{local}\Google\Chrome\Application\chrome.exe"),
+            ]),
+            ("edge", "Microsoft Edge", vec![
+                format!(r"{pf86}\Microsoft\Edge\Application\msedge.exe"),
+                format!(r"{pf}\Microsoft\Edge\Application\msedge.exe"),
+            ]),
+            ("firefox", "Firefox", vec![
+                format!(r"{pf}\Mozilla Firefox\firefox.exe"),
+                format!(r"{pf86}\Mozilla Firefox\firefox.exe"),
+            ]),
+            ("brave", "Brave", vec![
+                format!(r"{pf}\BraveSoftware\Brave-Browser\Application\brave.exe"),
+                format!(r"{local}\BraveSoftware\Brave-Browser\Application\brave.exe"),
+            ]),
+            ("opera", "Opera", vec![
+                format!(r"{pf}\Opera\opera.exe"),
+                format!(r"{local}\Programs\Opera\opera.exe"),
+            ]),
+        ]
+    };
+    #[cfg(target_os = "windows")]
+    for (id, label, app_paths) in candidates {
+        let detected = app_paths.iter().any(|p| !p.is_empty() && Path::new(p).exists());
+        browsers.push(serde_json::json!({ "id": id, "label": label, "detected": detected }));
+    }
+    #[cfg(not(target_os = "windows"))]
     for (id, label, app_path) in candidates {
         let detected = !app_path.is_empty() && Path::new(app_path).exists();
         browsers.push(serde_json::json!({ "id": id, "label": label, "detected": detected }));
@@ -651,6 +692,7 @@ fn window_close(app: AppHandle, state: State<'_, AppState>) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    install_panic_hook();
     storage::migrate_legacy_electron_data();
 
     let registry = Arc::new(ProcessRegistry::default());

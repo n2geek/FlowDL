@@ -424,6 +424,45 @@ pub async fn download_file_with_progress(
     Ok(())
 }
 
+async fn read_lossy_lines<R, F>(reader: R, mut on_line: F)
+where
+    R: tokio::io::AsyncRead + Unpin,
+    F: FnMut(String),
+{
+    const MAX_LINE_BYTES: usize = 64 * 1024;
+    let mut br = BufReader::new(reader);
+    let mut buf = Vec::with_capacity(512);
+    loop {
+        buf.clear();
+        match br.read_until(b'\n', &mut buf).await {
+            Ok(0) => break,
+            Ok(_) => {
+                if buf.len() > MAX_LINE_BYTES {
+                    buf.truncate(MAX_LINE_BYTES);
+                }
+                let line = String::from_utf8_lossy(&buf)
+                    .trim_end_matches(&['\r', '\n'][..])
+                    .to_string();
+                on_line(line);
+            }
+            Err(_) => break,
+        }
+    }
+}
+
+async fn run_ytdlp_capture(
+    cmd: &mut Command,
+    timeout_secs: u64,
+) -> Result<std::process::Output, String> {
+    cmd.kill_on_drop(true);
+    let dur = std::time::Duration::from_secs(timeout_secs);
+    match tokio::time::timeout(dur, cmd.output()).await {
+        Ok(Ok(out)) => Ok(out),
+        Ok(Err(e)) => Err(format!("Impossible de lancer l'outil : {e}")),
+        Err(_) => Err("Délai dépassé lors de l'analyse du lien.".to_string()),
+    }
+}
+
 fn find_ffmpeg_recursive(dir: &Path, target_name: &str) -> Option<PathBuf> {
     let entries = fs::read_dir(dir).ok()?;
     for entry in entries.flatten() {
@@ -576,7 +615,7 @@ pub async fn download_binaries(app: &AppHandle) -> Result<(), String> {
                 status: "Extraction de FFmpeg...".into(),
             },
         );
-        tokio::task::spawn_blocking(move || extract_ffmpeg_archive(&archive, format, &ff))
+        tauri::async_runtime::spawn_blocking(move || extract_ffmpeg_archive(&archive, format, &ff))
             .await
             .map_err(|e| format!("Erreur extraction : {e}"))??;
     }
@@ -631,12 +670,13 @@ pub async fn get_metadata(url: &str, cookies_browser: &str) -> Value {
         .stderr(Stdio::piped());
     configure_hidden_tokio_command(&mut cmd);
 
-    let output = match cmd.output().await {
+    let output = match run_ytdlp_capture(&mut cmd, 30).await {
         Ok(o) => o,
-        Err(e) => {
+        Err(msg) => {
             return serde_json::json!({
                 "success": false,
-                "error": format!("Impossible de lancer l'outil : {e}")
+                "errorKind": "network",
+                "error": msg
             });
         }
     };
@@ -722,12 +762,13 @@ pub async fn get_playlist_info(url: &str, cookies_browser: &str) -> Value {
         .stderr(Stdio::piped());
     configure_hidden_tokio_command(&mut cmd);
 
-    let output = match cmd.output().await {
+    let output = match run_ytdlp_capture(&mut cmd, 35).await {
         Ok(o) => o,
-        Err(e) => {
+        Err(msg) => {
             return serde_json::json!({
                 "success": false,
-                "error": format!("Impossible de lancer l'outil : {e}")
+                "errorKind": "network",
+                "error": msg
             });
         }
     };
@@ -762,7 +803,10 @@ pub async fn get_playlist_info(url: &str, cookies_browser: &str) -> Value {
     let mut uploader = String::new();
 
     if lines.len() == 1 {
-        let Ok(parsed) = serde_json::from_str::<Value>(lines[0]) else {
+        let Some(first) = lines.first() else {
+            return serde_json::json!({ "success": true, "isPlaylist": false, "items": [] });
+        };
+        let Ok(parsed) = serde_json::from_str::<Value>(first) else {
             return serde_json::json!({ "success": false, "error": "Impossible de parser les titres de la playlist" });
         };
         let is_pl = parsed.get("_type").and_then(|v| v.as_str()) == Some("playlist")
@@ -991,16 +1035,16 @@ fn extract_candidate_path(line: &str, mode: &str) -> Option<String> {
         candidate = clean_path_string(caps.get(1)?.as_str());
     } else if let Some(caps) = RE_META_QUOTED.captures(line) {
         candidate = clean_path_string(caps.get(1)?.as_str());
-    } else if let Some(idx) = line.find("[ExtractAudio] Destination:") {
-        candidate = clean_path_string(&line[idx + 27..]);
+    } else if let Some((_, rest)) = line.split_once("[ExtractAudio] Destination:") {
+        candidate = clean_path_string(rest);
     } else if line.contains("[ThumbnailsConvertor] Converting thumbnail")
         && let Some(caps) = RE_THUMB_CONVERT.captures(line)
     {
         candidate = clean_path_string(caps.get(1).or_else(|| caps.get(2))?.as_str());
     } else if mode == "thumbnail"
-        && let Some(idx) = line.find("[info] Writing video thumbnail to:")
+        && let Some((_, rest)) = line.split_once("[info] Writing video thumbnail to:")
     {
-        candidate = clean_path_string(&line[idx + 34..]);
+        candidate = clean_path_string(rest);
     } else if let Some(rest) = line.strip_prefix("[download] Destination:") {
         let p = clean_path_string(rest);
         if !p.contains(".f") && !p.contains(".temp") && !p.contains(".part") && !p.contains(".ytdl") {
@@ -1067,6 +1111,7 @@ async fn run_ytdlp_attempt(
     let mut cmd = Command::new(ytdlp_path());
     cmd.args(&proc_args)
         .env("PATH", child_path_env())
+        .kill_on_drop(true)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     configure_hidden_tokio_command(&mut cmd);
@@ -1085,18 +1130,19 @@ async fn run_ytdlp_attempt(
     let app_o = app.clone();
     let tid_o = args.task_id.clone();
     let mode_o = effective_mode;
-    let out_handle = tokio::spawn(async move {
+    let out_handle = tauri::async_runtime::spawn(async move {
         let mut log = String::new();
         let mut final_path = String::new();
         if let Some(out) = stdout {
-            let mut lines = BufReader::new(out).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
+            read_lossy_lines(out, |line| {
                 let trimmed = line.trim().to_string();
                 if trimmed.is_empty() {
-                    continue;
+                    return;
                 }
-                log.push_str(&trimmed);
-                log.push('\n');
+                if log.len() < 128 * 1024 {
+                    log.push_str(&trimmed);
+                    log.push('\n');
+                }
                 let _ = app_o.emit(
                     "download-raw-log",
                     serde_json::json!({ "taskId": tid_o, "log": trimmed }),
@@ -1198,28 +1244,31 @@ async fn run_ytdlp_attempt(
                 if let Some(c) = extract_candidate_path(&trimmed, &mode_o) {
                     final_path = c;
                 }
-            }
+            })
+            .await;
         }
         (log, final_path)
     });
 
     let app_e = app.clone();
     let tid_e = args.task_id.clone();
-    let err_handle = tokio::spawn(async move {
+    let err_handle = tauri::async_runtime::spawn(async move {
         let mut log = String::new();
         if let Some(err) = stderr {
-            let mut lines = BufReader::new(err).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
+            read_lossy_lines(err, |line| {
                 let t = line.trim().to_string();
                 if !t.is_empty() {
-                    log.push_str(&t);
-                    log.push('\n');
+                    if log.len() < 128 * 1024 {
+                        log.push_str(&t);
+                        log.push('\n');
+                    }
                     let _ = app_e.emit(
                         "download-raw-log",
                         serde_json::json!({ "taskId": tid_e, "log": t }),
                     );
                 }
-            }
+            })
+            .await;
         }
         log
     });
@@ -1240,7 +1289,9 @@ pub fn spawn_download(
     settings: AppSettings,
     registry: Arc<ProcessRegistry>,
 ) {
-    tokio::spawn(async move {
+    // CRITICAL: Must use tauri::async_runtime::spawn (NOT tokio::spawn) because
+    // start_download is a sync command invoked outside any Tokio thread context.
+    tauri::async_runtime::spawn(async move {
         let effective_mode = if is_soundcloud_url(&args.url) && args.mode == "video" {
             "audio"
         } else {
@@ -1596,5 +1647,40 @@ mod tests {
             DownloadErrorKind::CookiesError
         );
         assert_eq!(normalize_cookies_browser("unknown"), None);
+    }
+
+    #[tokio::test]
+    async fn lossy_lines_handles_invalid_utf8_and_crlf() {
+        let data: &[u8] = b"first line\r\nCaf\xe9 track\nlast line";
+        let mut collected = Vec::new();
+        read_lossy_lines(data, |l| collected.push(l)).await;
+        assert_eq!(collected.len(), 3);
+        assert_eq!(collected[0], "first line");
+        assert!(collected[1].starts_with("Caf"));
+        assert_eq!(collected[2], "last line");
+    }
+
+    #[test]
+    fn extract_candidate_path_handles_unicode_and_windows_paths() {
+        let p = extract_candidate_path(
+            r"[ExtractAudio] Destination: C:\Users\Demo\Music\Été 🔥.mp3",
+            "audio",
+        );
+        assert_eq!(p.as_deref(), Some(r"C:\Users\Demo\Music\Été 🔥.mp3"));
+        let t = extract_candidate_path(
+            r#"[info] Writing video thumbnail to: /tmp/été.jpg"#,
+            "thumbnail",
+        );
+        assert_eq!(t.as_deref(), Some("/tmp/été.jpg"));
+    }
+
+    #[test]
+    fn tauri_async_runtime_spawn_works_without_tokio_context() {
+        // Simulates a sync #[tauri::command] thread with NO Tokio runtime active.
+        let handle = std::thread::spawn(|| {
+            let j = tauri::async_runtime::spawn(async { 42usize });
+            tauri::async_runtime::block_on(j)
+        });
+        assert_eq!(handle.join().unwrap().unwrap(), 42);
     }
 }

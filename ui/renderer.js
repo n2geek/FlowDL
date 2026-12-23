@@ -4,7 +4,7 @@ let currentSettings = {};
 let appHistory = [];
 let activeTab = 'tab-video';
 let activeHistoryFilter = 'all';
-let currentAppVersion = '2.2.0';
+let currentAppVersion = '2.2.1';
 const activeTasks = new Map();
 const downloadQueueOrder = [];
 const tabOrder = ['tab-video', 'tab-audio', 'tab-thumbnail', 'tab-history', 'tab-settings'];
@@ -1075,19 +1075,27 @@ async function launchQueuedDownload(task) {
   const initialMsg = task.isResume ? 'Reprise du téléchargement...' : 'Préparation du flux...';
   setCardVisualState(task.id, 'downloading', initialMsg, { indeterminate: true, percentText: '' });
 
-  const res = await window.api.startDownload({
-    taskId: task.id,
-    url: task.url,
-    mode: task.mode,
-    format: task.format,
-    quality: task.quality,
-    destDir: task.destDir,
-    conflictAction: task.conflictAction || 'replace',
-    thumbnailUrl: task.thumbnail || extractYouTubeThumbnail(task.url),
-    embedMetadata: task.options?.embedMetadata,
-    embedThumbnail: task.options?.embedThumbnail,
-    isResume: Boolean(task.isResume),
-  });
+  let res = null;
+  try {
+    res = await window.api.startDownload({
+      taskId: task.id,
+      url: task.url,
+      mode: task.mode,
+      format: task.format,
+      quality: task.quality,
+      destDir: task.destDir,
+      conflictAction: task.conflictAction || 'replace',
+      thumbnailUrl: task.thumbnail || extractYouTubeThumbnail(task.url),
+      embedMetadata: task.options?.embedMetadata,
+      embedThumbnail: task.options?.embedThumbnail,
+      isResume: Boolean(task.isResume),
+    });
+  } catch (e) {
+    logMsg(`[ERR] Démarrage impossible : ${e?.message || e}`);
+    updateTaskCardError(task.id, 'Impossible de démarrer le téléchargement.', 'generic', false);
+    processQueue();
+    return;
+  }
   if (!res || !res.started) {
     updateTaskCardError(task.id, 'Impossible de démarrer le téléchargement.', 'generic', false);
     processQueue();
@@ -1185,16 +1193,32 @@ async function resolveAndEnqueueTask(taskId, mode, url, format, quality, destDir
   startMetadataStatusTicker(taskId, mode, pKey);
 
   let conflictAction = 'replace';
-  const meta = await window.api.getMetadata(url);
+  let meta = null;
+  try {
+    meta = await window.api.getMetadata(url);
+  } catch (e) {
+    logMsg(`[INFO] Analyse métadonnées ignorée : ${e?.message || e}`);
+  }
   stopCardStatusTicker(taskId);
   if (!activeTasks.has(taskId) || activeTasks.get(taskId).cancelledBeforeStart) return;
+
+  if (meta && !meta.success && meta.errorKind === 'drm') {
+    updateTaskCardError(taskId, meta.error || 'Contenu protégé par le diffuseur, téléchargement impossible.', 'drm', false);
+    processQueue();
+    return;
+  }
 
   let resolvedThumbUrl = null;
   if (meta && meta.success) {
     if (meta.title) {
       updateTaskCardMetadata(taskId, meta);
       if (mode === 'audio') attachSuggestionButton(taskId, meta);
-      const check = await window.api.checkExistingFile({ title: meta.title, mode, format, destDir, url });
+      let check = null;
+      try {
+        check = await window.api.checkExistingFile({ title: meta.title, mode, format, destDir, url });
+      } catch (e) {
+        logMsg(`[INFO] Vérification fichier existant ignorée : ${e?.message || e}`);
+      }
       if (!activeTasks.has(taskId) || activeTasks.get(taskId).cancelledBeforeStart) return;
       if (check && check.exists) {
         setCardVisualState(taskId, 'queued', 'En attente de confirmation...', { percentText: '' });
@@ -1262,9 +1286,20 @@ async function handleDownloadTrigger(mode, rawUrl, format, quality, destDir, opt
   }
 
   logMsg('[INFO] Analyse du lien...');
-  const playlistInfo = await window.api.getPlaylistInfo(url);
+  let playlistInfo = null;
+  try {
+    playlistInfo = await window.api.getPlaylistInfo(url);
+  } catch (e) {
+    logMsg(`[INFO] Vérification playlist ignorée : ${e?.message || e}`);
+  }
   const placeholderTask = activeTasks.get(taskId);
   if (!placeholderTask || placeholderTask.cancelledBeforeStart) return;
+
+  if (playlistInfo && !playlistInfo.success && playlistInfo.errorKind === 'drm') {
+    updateTaskCardError(taskId, playlistInfo.error || 'Contenu protégé par le diffuseur, téléchargement impossible.', 'drm', false);
+    processQueue();
+    return;
+  }
 
   if (playlistInfo && playlistInfo.success && playlistInfo.isPlaylist && playlistInfo.items && playlistInfo.items.length > 1) {
     const placeholderCard = document.getElementById(taskId);

@@ -1,6 +1,6 @@
 [package]
 name = "flowdl"
-version = "2.2.0"
+version = "2.2.1"
 edition = "2024"
 authors = ["n2geek"]
 description = "Téléchargeur vidéo, audio et miniature pour macOS et Windows"
@@ -48,4 +48,3 @@ opt-level = 3
 lto = "thin"
 codegen-units = 1
 strip = "symbols"
-panic = "abort"

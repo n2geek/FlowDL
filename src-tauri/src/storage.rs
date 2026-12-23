@@ -101,7 +101,9 @@ pub fn upsert_history_item(mut item: HistoryItem) -> Result<(), String> {
         item.timestamp = now_millis();
     }
     if let Some(pos) = list.iter().position(|i| i.id == item.id) {
-        list[pos] = item;
+        if let Some(slot) = list.get_mut(pos) {
+            *slot = item;
+        }
     } else {
         list.insert(0, item);
     }
