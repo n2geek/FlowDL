@@ -20,6 +20,8 @@ pub struct AppSettings {
     #[serde(default)]
     pub hide_dock_icon_when_hidden: bool,
     #[serde(default)]
+    pub launch_at_login: bool,
+    #[serde(default)]
     pub show_console_log: bool,
     #[serde(default = "default_video_format")]
     pub default_video_format: String,
@@ -68,6 +70,7 @@ impl Default for AppSettings {
             minimize_to_tray_on_close: true,
             enable_tray_icon: true,
             hide_dock_icon_when_hidden: false,
+            launch_at_login: false,
             download_dir: crate::platform::default_downloads_dir()
                 .to_string_lossy()
                 .into_owned(),

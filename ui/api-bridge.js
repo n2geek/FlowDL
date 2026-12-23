@@ -104,6 +104,7 @@
     getReleaseNotesSince: (lastSeen) => invoke('get_release_notes_since', { lastSeen: lastSeen || null }),
     markReleaseNotesSeen: (version) => invoke('mark_release_notes_seen', { version }),
     checkAppUpdate: () => invoke('check_app_update'),
+    notifyUpdateAvailable: (version) => invoke('notify_update_available', { version }),
     downloadAppUpdate: (args) =>
       invoke('download_app_update', {
         downloadUrl: args.downloadUrl,

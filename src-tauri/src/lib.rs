@@ -397,6 +397,12 @@ fn save_settings(
     state: State<'_, AppState>,
     settings: AppSettings,
 ) -> GenericResult {
+    let previous = storage::load_settings();
+    if previous.launch_at_login != settings.launch_at_login
+        && let Err(e) = platform::set_launch_at_login(settings.launch_at_login)
+    {
+        return GenericResult::err(e);
+    }
     let res = storage::save_settings(&settings);
     if settings.enable_tray_icon {
         let _ = setup_tray(&app);
@@ -650,6 +656,18 @@ async fn check_app_update(app: AppHandle) -> AppUpdateCheckResult {
     updater::check_app_update(&ver).await
 }
 
+#[tauri::command]
+fn notify_update_available(app: AppHandle, version: String) {
+    let clean = version.trim().trim_start_matches(['v', 'V']);
+    if !clean.is_empty() {
+        send_native_notification(
+            &app,
+            "Mise à jour disponible",
+            &format!("FlowDL v{clean} est disponible."),
+        );
+    }
+}
+
 pub fn prepare_for_update_exit(app: &AppHandle) {
     if let Some(state) = app.try_state::<AppState>() {
         if let Ok(mut q) = state.is_quitting.lock() {
@@ -862,6 +880,7 @@ pub fn run() {
             cancel_download,
             cleanup_task_cache,
             check_app_update,
+            notify_update_available,
             download_app_update,
             window_minimize,
             window_toggle_maximize,

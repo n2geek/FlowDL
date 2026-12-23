@@ -4,7 +4,15 @@ let currentSettings = {};
 let appHistory = [];
 let activeTab = 'tab-video';
 let activeHistoryFilter = 'all';
-let currentAppVersion = '2.3.2';
+let currentAppVersion = '2.4.0';
+const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
+const UPDATE_CHECK_MIN_GAP_MS = 10 * 60 * 1000;
+let isCheckingAppUpdate = false;
+let lastAppUpdateCheckAt = 0;
+let dismissedUpdateVersion = null;
+let notifiedUpdateVersion = null;
+let queuedUpdatePayload = null;
+let pendingWhatsNewTimer = null;
 const activeTasks = new Map();
 const downloadQueueOrder = [];
 const tabOrder = ['tab-video', 'tab-audio', 'tab-thumbnail', 'tab-history', 'tab-settings'];
@@ -98,6 +106,7 @@ const elements = {
   settingMinimizeTray: document.getElementById('setting-minimize-tray'),
   settingEnableTray: document.getElementById('setting-enable-tray'),
   settingHideDock: document.getElementById('setting-hide-dock'),
+  settingLaunchAtLogin: document.getElementById('setting-launch-at-login'),
   settingShowConsole: document.getElementById('setting-show-console'),
   btnSettingsClearHistory: document.getElementById('btn-settings-clear-history'),
   btnManualUpdateYtdlp: document.getElementById('btn-manual-update-ytdlp'),
@@ -355,9 +364,19 @@ async function closeReleaseNotesModal() {
   pendingAppUpdate = null;
 }
 
-if (elements.btnRnClose) elements.btnRnClose.addEventListener('click', closeReleaseNotesModal);
+if (elements.btnRnClose) {
+  elements.btnRnClose.addEventListener('click', () => {
+    if (rnMode === 'update' && pendingAppUpdate && pendingAppUpdate.latestVersion) {
+      dismissedUpdateVersion = pendingAppUpdate.latestVersion;
+    }
+    closeReleaseNotesModal();
+  });
+}
 if (elements.btnRnSecondary) {
   elements.btnRnSecondary.addEventListener('click', () => {
+    if (rnMode === 'update' && pendingAppUpdate && pendingAppUpdate.latestVersion) {
+      dismissedUpdateVersion = pendingAppUpdate.latestVersion;
+    }
     elements.rnModal.classList.add('hidden');
     pendingAppUpdate = null;
   });
@@ -650,7 +669,6 @@ window.addEventListener('DOMContentLoaded', async () => {
   }
 
   // Show all release notes since lastSeenVersion (or full history on first launch), after splash finishes
-  let pendingWhatsNewTimer = null;
   if (currentSettings.lastSeenVersion !== currentAppVersion) {
     pendingWhatsNewTimer = window.setTimeout(async () => {
       pendingWhatsNewTimer = null;
@@ -671,31 +689,98 @@ window.addEventListener('DOMContentLoaded', async () => {
     }, 1250);
   }
 
-  window.api
-    .checkAppUpdate()
-    .then((update) => {
-      if (update && update.updateAvailable && update.downloadUrl) {
-        if (pendingWhatsNewTimer) {
-          window.clearTimeout(pendingWhatsNewTimer);
-          pendingWhatsNewTimer = null;
-        }
-        const list = Array.isArray(update.releaseNotesList) && update.releaseNotesList.length > 0
-          ? update.releaseNotesList
-          : update.releaseNotes
-            ? [update.releaseNotes]
-            : [{
-                version: update.latestVersion,
-                title: `FlowDL v${update.latestVersion}`,
-                subtitle: 'Une nouvelle version est disponible.',
-                highlights: [],
-                improvements: [],
-                fixes: [],
-              }];
-        showReleaseNotesModal(list, 'update', update);
-      }
-    })
-    .catch(console.error);
+  checkAppUpdateSmart({ force: true });
+  window.setInterval(() => {
+    checkAppUpdateSmart({ reason: 'interval' });
+  }, UPDATE_CHECK_INTERVAL_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      flushQueuedUpdateModal();
+      checkAppUpdateSmart({ reason: 'visibility' });
+    }
+  });
 });
+
+function buildUpdateNotesList(update) {
+  if (Array.isArray(update.releaseNotesList) && update.releaseNotesList.length > 0) {
+    return update.releaseNotesList;
+  }
+  if (update.releaseNotes) {
+    return [update.releaseNotes];
+  }
+  return [{
+    version: update.latestVersion,
+    title: `FlowDL v${update.latestVersion}`,
+    subtitle: 'Une nouvelle version est disponible.',
+    highlights: [],
+    improvements: [],
+    fixes: [],
+  }];
+}
+
+function isBlockingModalOpen() {
+  const overlays = [
+    elements.customDialogModal,
+    elements.playlistModal,
+    elements.appUpdateProgressModal,
+    elements.updateModal,
+  ];
+  if (overlays.some((el) => el && !el.classList.contains('hidden'))) {
+    return true;
+  }
+  return Boolean(rnMode === 'update' && elements.rnModal && !elements.rnModal.classList.contains('hidden'));
+}
+
+function flushQueuedUpdateModal() {
+  if (!queuedUpdatePayload || document.hidden || isBlockingModalOpen()) return;
+  const { list, update } = queuedUpdatePayload;
+  if (update.latestVersion && update.latestVersion === dismissedUpdateVersion) {
+    queuedUpdatePayload = null;
+    return;
+  }
+  queuedUpdatePayload = null;
+  showReleaseNotesModal(list, 'update', update);
+}
+
+async function checkAppUpdateSmart({ force = false, reason = 'auto' } = {}) {
+  if (isCheckingAppUpdate) return;
+  const now = Date.now();
+  if (!force && lastAppUpdateCheckAt > 0 && now - lastAppUpdateCheckAt < UPDATE_CHECK_MIN_GAP_MS) {
+    return;
+  }
+  isCheckingAppUpdate = true;
+  lastAppUpdateCheckAt = now;
+  try {
+    const update = await window.api.checkAppUpdate();
+    if (!update || !update.updateAvailable || !update.downloadUrl) return;
+    if (pendingWhatsNewTimer) {
+      window.clearTimeout(pendingWhatsNewTimer);
+      pendingWhatsNewTimer = null;
+    }
+    if (update.latestVersion && update.latestVersion === dismissedUpdateVersion) return;
+
+    const list = buildUpdateNotesList(update);
+    if (document.hidden || isBlockingModalOpen()) {
+      queuedUpdatePayload = { list, update };
+      if (
+        document.hidden &&
+        update.latestVersion &&
+        notifiedUpdateVersion !== update.latestVersion &&
+        window.api.notifyUpdateAvailable
+      ) {
+        notifiedUpdateVersion = update.latestVersion;
+        window.api.notifyUpdateAvailable(update.latestVersion).catch(() => {});
+      }
+      return;
+    }
+    queuedUpdatePayload = null;
+    showReleaseNotesModal(list, 'update', update);
+  } catch (e) {
+    if (reason === 'startup' || force) console.error(e);
+  } finally {
+    isCheckingAppUpdate = false;
+  }
+}
 
 function syncDownloadDirectories(dir) {
   if (!dir) return;
@@ -772,6 +857,7 @@ function applySettingsToUI(settings) {
   elements.settingMinimizeTray.checked = settings.minimizeToTrayOnClose !== false;
   elements.settingEnableTray.checked = settings.enableTrayIcon !== false;
   if (elements.settingHideDock) elements.settingHideDock.checked = Boolean(settings.hideDockIconWhenHidden);
+  if (elements.settingLaunchAtLogin) elements.settingLaunchAtLogin.checked = Boolean(settings.launchAtLogin);
   elements.settingShowConsole.checked = Boolean(settings.showConsoleLog);
   elements.checkEmbedMetadata.checked = settings.autoEmbedMetadata !== false;
   elements.checkEmbedThumbnail.checked = settings.autoEmbedThumbnail !== false;
@@ -792,10 +878,17 @@ async function saveCurrentSettings() {
   }
   currentSettings.minimizeToTrayOnClose = elements.settingMinimizeTray.checked;
   currentSettings.enableTrayIcon = elements.settingEnableTray.checked;
+  const prevLaunchAtLogin = Boolean(currentSettings.launchAtLogin);
   if (elements.settingHideDock) currentSettings.hideDockIconWhenHidden = elements.settingHideDock.checked;
+  if (elements.settingLaunchAtLogin) currentSettings.launchAtLogin = elements.settingLaunchAtLogin.checked;
   currentSettings.showConsoleLog = elements.settingShowConsole.checked;
   elements.logPanel.classList.toggle('collapsed', !currentSettings.showConsoleLog);
-  await window.api.saveSettings(currentSettings);
+  const saveRes = await window.api.saveSettings(currentSettings);
+  if (saveRes && saveRes.success === false) {
+    currentSettings.launchAtLogin = prevLaunchAtLogin;
+    if (elements.settingLaunchAtLogin) elements.settingLaunchAtLogin.checked = prevLaunchAtLogin;
+    await customAlert('Erreur', saveRes.error || 'Impossible d\'enregistrer le réglage.');
+  }
   processQueue();
 }
 
@@ -852,6 +945,7 @@ elements.btnSettingBrowseDir.addEventListener('click', async () => {
   elements.settingMinimizeTray,
   elements.settingEnableTray,
   elements.settingHideDock,
+  elements.settingLaunchAtLogin,
   elements.settingShowConsole,
 ].filter(Boolean).forEach((toggle) => {
   toggle.addEventListener('change', () => {
@@ -1098,6 +1192,7 @@ function setCardVisualState(taskId, stateName, statusText, opts = {}) {
 }
 
 async function launchQueuedDownload(task) {
+  checkAppUpdateSmart({ reason: 'download' });
   task.status = 'downloading';
   updateQueueHeaders();
   const card = document.getElementById(task.id);
@@ -1703,6 +1798,8 @@ async function refreshFinishedFilesStatus() {
 window.addEventListener('focus', () => {
   refreshFinishedFilesStatus();
   if (activeTab === 'tab-history') reloadHistoryUI();
+  flushQueuedUpdateModal();
+  checkAppUpdateSmart({ reason: 'focus' });
 });
 
 function makeTaskCardInteractive(taskId, filePath) {
@@ -1991,19 +2088,11 @@ if (btnCheckUpdateSettings) {
     try {
       const currentVer = await window.api.getAppVersion();
       const update = await window.api.checkAppUpdate();
+      lastAppUpdateCheckAt = Date.now();
       if (update && update.updateAvailable && update.downloadUrl) {
-        const list = Array.isArray(update.releaseNotesList) && update.releaseNotesList.length > 0
-          ? update.releaseNotesList
-          : update.releaseNotes
-            ? [update.releaseNotes]
-            : [{
-                version: update.latestVersion,
-                title: `FlowDL v${update.latestVersion}`,
-                subtitle: 'Une nouvelle version est disponible.',
-                highlights: [],
-                improvements: [],
-                fixes: [],
-              }];
+        dismissedUpdateVersion = null;
+        queuedUpdatePayload = null;
+        const list = buildUpdateNotesList(update);
         showReleaseNotesModal(list, 'update', update);
       } else {
         customAlert('Mise à jour', `FlowDL est à jour (v${currentVer}).`);

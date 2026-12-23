@@ -56,7 +56,6 @@ codesign --verify --verbose=2 "${APP_DIR}" || true
 
 # Create DMG installer with /Applications symlink
 cp -R "${APP_DIR}" "${DMG_STAGE}/FlowDL.app"
-ln -s /Applications "${DMG_STAGE}/Applications"
 
 if command -v create-dmg >/dev/null 2>&1; then
   create-dmg \
@@ -72,9 +71,11 @@ if command -v create-dmg >/dev/null 2>&1; then
     "${DIST_DIR}/${DMG_NAME}" \
     "${DMG_STAGE}" || {
       echo "create-dmg failed, falling back to hdiutil"
+      ln -sfn /Applications "${DMG_STAGE}/Applications"
       hdiutil create -volname "FlowDL ${VERSION}" -srcfolder "${DMG_STAGE}" -ov -format UDZO "${DIST_DIR}/${DMG_NAME}"
     }
 else
+  ln -sfn /Applications "${DMG_STAGE}/Applications"
   hdiutil create -volname "FlowDL ${VERSION}" -srcfolder "${DMG_STAGE}" -ov -format UDZO "${DIST_DIR}/${DMG_NAME}"
 fi
 

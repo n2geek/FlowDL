@@ -1,23 +1,54 @@
 {
   "name": "flowdl",
-  "version": "2.3.2",
+  "version": "2.4.0",
   "description": "Téléchargeur vidéo, audio et miniature pour macOS et Windows.",
   "license": "MIT",
   "releaseNotes": {
-    "version": "2.3.2",
-    "title": "Priorité aux notifications de mise à jour",
-    "subtitle": "Petit correctif d'affichage au démarrage lors d'une mise à jour disponible.",
+    "version": "2.4.0",
+    "title": "Démarrage automatique et suivi des mises à jour",
+    "subtitle": "FlowDL démarre avec votre session et surveille les nouvelles versions en continu.",
     "date": "2026-12-23",
     "heroImage": "",
-    "highlights": [],
+    "highlights": [
+      {
+        "tag": "Nouveau",
+        "tagType": "new",
+        "icon": "sparkles",
+        "title": "Lancer au démarrage",
+        "description": "Activez la nouvelle option dans Paramètres pour ouvrir FlowDL automatiquement à l'ouverture de session.",
+        "image": ""
+      },
+      {
+        "tag": "Amélioré",
+        "tagType": "improved",
+        "icon": "cloud-dl",
+        "title": "Vérification régulière des mises à jour",
+        "description": "FlowDL vérifie aussi en arrière-plan, au retour sur la fenêtre et au lancement d'un téléchargement.",
+        "image": ""
+      }
+    ],
     "improvements": [
-      "La fenêtre de mise à jour disponible reste prioritaire au démarrage."
+      "Notification discrète si une mise à jour arrive pendant que l'application est en arrière-plan."
     ],
     "fixes": [
-      "L'historique des nouveautés ne remplace plus une proposition de mise à jour déjà ouverte."
+      "Création du fichier d'installation macOS fiabilisée sans lien en double."
     ]
   },
   "releaseHistory": [
+    {
+      "version": "2.3.2",
+      "title": "Priorité aux notifications de mise à jour",
+      "subtitle": "Petit correctif d'affichage au démarrage lors d'une mise à jour disponible.",
+      "date": "2026-12-23",
+      "heroImage": "",
+      "highlights": [],
+      "improvements": [
+        "La fenêtre de mise à jour disponible reste prioritaire au démarrage."
+      ],
+      "fixes": [
+        "L'historique des nouveautés ne remplace plus une proposition de mise à jour déjà ouverte."
+      ]
+    },
     {
       "version": "2.3.1",
       "title": "Correctifs de mise à jour",

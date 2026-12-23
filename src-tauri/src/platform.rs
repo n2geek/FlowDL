@@ -374,3 +374,135 @@ pub fn update_asset_priority(asset_name: &str) -> Option<u8> {
         _ => None,
     }
 }
+
+#[cfg(any(target_os = "macos", test))]
+fn xml_escape(raw: &str) -> String {
+    raw.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn build_macos_launch_agent_plist(program_args: &[&str]) -> String {
+    let args_xml: String = program_args
+        .iter()
+        .map(|arg| format!("        <string>{}</string>\n", xml_escape(arg)))
+        .collect();
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
+<plist version=\"1.0\">\n\
+<dict>\n\
+    <key>Label</key>\n\
+    <string>com.n2geek.flowdl</string>\n\
+    <key>ProgramArguments</key>\n\
+    <array>\n\
+{args_xml}\
+    </array>\n\
+    <key>RunAtLoad</key>\n\
+    <true/>\n\
+    <key>ProcessType</key>\n\
+    <string>Interactive</string>\n\
+</dict>\n\
+</plist>\n"
+    )
+}
+
+#[cfg(target_os = "macos")]
+fn macos_launch_agent_path() -> Result<PathBuf, String> {
+    let base = BaseDirs::new().ok_or_else(|| "Dossier utilisateur introuvable.".to_string())?;
+    Ok(base.home_dir().join("Library/LaunchAgents/com.n2geek.flowdl.plist"))
+}
+
+#[cfg(target_os = "macos")]
+fn detect_macos_autostart_bundle() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    for ancestor in exe.ancestors() {
+        if ancestor.extension().and_then(|e| e.to_str()) == Some("app") {
+            let s = ancestor.to_string_lossy();
+            if !s.starts_with("/Volumes/") && !s.contains("/AppTranslocation/") {
+                return Some(ancestor.to_path_buf());
+            }
+            break;
+        }
+    }
+    None
+}
+
+pub fn set_launch_at_login(enabled: bool) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        let plist_path = macos_launch_agent_path()?;
+        if !enabled {
+            if plist_path.exists() {
+                std::fs::remove_file(&plist_path)
+                    .map_err(|e| format!("Impossible de désactiver le démarrage automatique : {e}"))?;
+            }
+            return Ok(());
+        }
+        if let Some(parent) = plist_path.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("Impossible de préparer le démarrage automatique : {e}"))?;
+        }
+        let plist = if let Some(bundle) = detect_macos_autostart_bundle() {
+            let bundle_str = bundle.to_string_lossy();
+            build_macos_launch_agent_plist(&["/usr/bin/open", "-a", &bundle_str])
+        } else {
+            let exe = std::env::current_exe()
+                .map_err(|e| format!("Exécutable introuvable : {e}"))?;
+            let exe_str = exe.to_string_lossy();
+            build_macos_launch_agent_plist(&[&exe_str])
+        };
+        std::fs::write(&plist_path, plist)
+            .map_err(|e| format!("Impossible d'activer le démarrage automatique : {e}"))?;
+        return Ok(());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+        if !enabled {
+            let _ = std::process::Command::new("reg.exe")
+                .args(["delete", RUN_KEY, "/v", "FlowDL", "/f"])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output();
+            return Ok(());
+        }
+        let exe = std::env::current_exe()
+            .map_err(|e| format!("Exécutable introuvable : {e}"))?;
+        let quoted = format!("\"{}\"", exe.to_string_lossy());
+        let output = std::process::Command::new("reg.exe")
+            .args(["add", RUN_KEY, "/v", "FlowDL", "/t", "REG_SZ", "/d", &quoted, "/f"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map_err(|e| format!("Impossible d'activer le démarrage automatique : {e}"))?;
+        if !output.status.success() {
+            return Err("Impossible d'enregistrer le démarrage automatique.".to_string());
+        }
+        return Ok(());
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        let _ = enabled;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn builds_valid_escaped_launch_agent_plist() {
+        let plist = build_macos_launch_agent_plist(&["/usr/bin/open", "-a", "/Applications/Flow & DL.app"]);
+        assert!(plist.contains("<string>com.n2geek.flowdl</string>"));
+        assert!(plist.contains("<string>/Applications/Flow &amp; DL.app</string>"));
+        assert!(plist.contains("<key>RunAtLoad</key>"));
+        assert!(plist.contains("<true/>"));
+    }
+}
