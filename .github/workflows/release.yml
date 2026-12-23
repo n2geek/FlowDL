@@ -28,7 +28,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Read version from package.json
         id: ver
@@ -108,7 +108,7 @@ jobs:
           Get-ChildItem dist | Format-Table Name, Length
 
       - name: Upload Windows artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: flowdl-windows-x64
           path: |
@@ -120,7 +120,7 @@ jobs:
     runs-on: macos-15-intel
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Read version from package.json
         id: ver
@@ -168,10 +168,13 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
 
       - name: Ensure create-dmg is available
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
-        run: command -v create-dmg >/dev/null 2>&1 || brew install --quiet create-dmg || true
+        run: |
+          if ! command -v create-dmg >/dev/null 2>&1; then
+            mkdir -p "$RUNNER_TEMP/create-dmg"
+            curl -fsSL https://codeload.github.com/create-dmg/create-dmg/tar.gz/refs/tags/v1.3.0 | tar -xz --strip-components=1 -C "$RUNNER_TEMP/create-dmg"
+            chmod +x "$RUNNER_TEMP/create-dmg/create-dmg"
+            echo "$RUNNER_TEMP/create-dmg" >> "$GITHUB_PATH"
+          fi
 
       - name: Build release binary
         env:
@@ -190,7 +193,7 @@ jobs:
           ls -lh dist/
 
       - name: Upload macOS artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: flowdl-macos-arm64
           path: |
@@ -204,10 +207,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Download all built artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: release-assets
           merge-multiple: true
@@ -224,7 +227,7 @@ jobs:
           cat SHA256SUMS.txt
 
       - name: Create & Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: "FlowDL ${{ github.ref_name }}"
           body_path: release-meta/release-body.md
