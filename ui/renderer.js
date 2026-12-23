@@ -4,13 +4,20 @@ let currentSettings = {};
 let appHistory = [];
 let activeTab = 'tab-video';
 let activeHistoryFilter = 'all';
+let currentAppVersion = '2.2.0';
 const activeTasks = new Map();
+const downloadQueueOrder = [];
+const tabOrder = ['tab-video', 'tab-audio', 'tab-thumbnail', 'tab-history', 'tab-settings'];
 
 function svgIcon(name, cls = 'icon') {
   return `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 }
 
 const elements = {
+  splashScreen: document.getElementById('splash-screen'),
+  appShell: document.getElementById('app-shell'),
+  navIndicator: document.getElementById('nav-indicator'),
+
   initOverlay: document.getElementById('init-overlay'),
   initStatusText: document.getElementById('init-status-text'),
   initProgressBar: document.getElementById('init-progress-bar'),
@@ -25,17 +32,8 @@ const elements = {
 
   rnModal: document.getElementById('release-notes-modal'),
   rnModeBadge: document.getElementById('rn-mode-badge'),
-  rnVersionChip: document.getElementById('rn-version-chip'),
-  rnDate: document.getElementById('rn-date'),
-  rnHeroWrap: document.getElementById('rn-hero-wrap'),
-  rnHeroImg: document.getElementById('rn-hero-img'),
-  rnTitle: document.getElementById('rn-title'),
-  rnSubtitle: document.getElementById('rn-subtitle'),
-  rnHighlights: document.getElementById('rn-highlights'),
-  rnImprovementsBlock: document.getElementById('rn-improvements-block'),
-  rnImprovementsList: document.getElementById('rn-improvements-list'),
-  rnFixesBlock: document.getElementById('rn-fixes-block'),
-  rnFixesList: document.getElementById('rn-fixes-list'),
+  rnCountChip: document.getElementById('rn-count-chip'),
+  rnListContainer: document.getElementById('rn-list-container'),
   btnRnClose: document.getElementById('btn-rn-close'),
   btnRnSecondary: document.getElementById('btn-rn-secondary'),
   btnRnPrimary: document.getElementById('btn-rn-primary'),
@@ -93,6 +91,10 @@ const elements = {
   settingCleanAccents: document.getElementById('setting-clean-accents'),
   settingAutoMetadata: document.getElementById('setting-auto-metadata'),
   settingAutoThumbnail: document.getElementById('setting-auto-thumbnail'),
+  settingMaxConcurrent: document.getElementById('setting-max-concurrent'),
+  settingCookiesBrowser: document.getElementById('setting-cookies-browser'),
+  settingCookiesHint: document.getElementById('setting-cookies-hint'),
+  settingCookiesRow: document.getElementById('setting-cookies-row'),
   settingMinimizeTray: document.getElementById('setting-minimize-tray'),
   settingEnableTray: document.getElementById('setting-enable-tray'),
   settingHideDock: document.getElementById('setting-hide-dock'),
@@ -127,9 +129,88 @@ if (btnWinMax) btnWinMax.addEventListener('click', () => window.api.windowToggle
 if (btnWinClose) btnWinClose.addEventListener('click', () => window.api.windowClose());
 
 // --------------------------------------------------
-// RELEASE NOTES
+// MOTION DESIGN STARTUP SPLASH
 // --------------------------------------------------
-let rnMode = 'whats-new';
+function runStartupSplash() {
+  const splash = elements.splashScreen;
+  if (!splash) return;
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const holdMs = reduced ? 160 : 1080;
+  const leaveMs = reduced ? 180 : 460;
+
+  window.setTimeout(() => {
+    splash.classList.add('is-leaving');
+    if (elements.appShell && !reduced) {
+      elements.appShell.classList.add('app-shell-enter');
+      window.setTimeout(() => elements.appShell.classList.remove('app-shell-enter'), 520);
+    }
+    window.setTimeout(() => {
+      splash.remove();
+    }, leaveMs);
+  }, holdMs);
+}
+
+// --------------------------------------------------
+// SLIDING NAV INDICATOR & DIRECTIONAL TAB TRANSITIONS
+// --------------------------------------------------
+function positionNavIndicator(tabEl, immediate = false) {
+  const ind = elements.navIndicator;
+  if (!ind || !tabEl) return;
+  if (immediate) ind.classList.add('no-transition');
+  ind.style.width = `${tabEl.offsetWidth}px`;
+  ind.style.transform = `translate3d(${tabEl.offsetLeft - 3}px, 0, 0)`;
+  if (immediate) {
+    void ind.offsetWidth;
+    ind.classList.remove('no-transition');
+  }
+}
+
+window.addEventListener('resize', () => {
+  const activeBtn = document.querySelector(`.nav-tab[data-tab="${activeTab}"]`);
+  positionNavIndicator(activeBtn, true);
+});
+
+function switchTab(tabId) {
+  if (tabId === activeTab) return;
+  const prevIdx = tabOrder.indexOf(activeTab);
+  const nextIdx = tabOrder.indexOf(tabId);
+  const goingRight = nextIdx >= prevIdx;
+
+  const prevPanel = document.getElementById(activeTab);
+  const nextPanel = document.getElementById(tabId);
+  activeTab = tabId;
+
+  elements.navTabs.forEach((t) => {
+    const isActive = t.getAttribute('data-tab') === tabId;
+    t.classList.toggle('active', isActive);
+    if (isActive) positionNavIndicator(t);
+  });
+
+  if (prevPanel) {
+    prevPanel.classList.remove('active', 'enter-from-right', 'enter-from-left', 'is-staggering', 'exit-to-left', 'exit-to-right');
+    prevPanel.classList.add(goingRight ? 'exit-to-left' : 'exit-to-right');
+    window.setTimeout(() => {
+      prevPanel.classList.remove('exit-to-left', 'exit-to-right');
+    }, 220);
+  }
+
+  if (nextPanel) {
+    nextPanel.classList.remove('exit-to-left', 'exit-to-right', 'enter-from-right', 'enter-from-left', 'is-staggering');
+    // Force reflow so rapid switches replay transitions cleanly
+    void nextPanel.offsetWidth;
+    nextPanel.classList.add('active', goingRight ? 'enter-from-right' : 'enter-from-left', 'is-staggering');
+    window.setTimeout(() => {
+      nextPanel.classList.remove('enter-from-right', 'enter-from-left', 'is-staggering');
+    }, 420);
+  }
+
+  if (tabId === 'tab-history') reloadHistoryUI();
+}
+
+// --------------------------------------------------
+// SEGMENTED RELEASE NOTES & VERSION HISTORY
+// --------------------------------------------------
+let rnMode = 'history'; // 'whats-new' | 'history' | 'update'
 let pendingAppUpdate = null;
 
 function formatReleaseDate(iso) {
@@ -151,62 +232,95 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-function showReleaseNotesModal(notes, mode = 'whats-new', updatePayload = null) {
-  if (!notes || !elements.rnModal) return;
+function buildReleaseSection(notes, idx, mode) {
+  const section = document.createElement('article');
+  section.className = 'rn-release';
+
+  const ver = notes.version || '';
+  const dateStr = formatReleaseDate(notes.date);
+  let stateTag = '';
+  if (mode === 'update') {
+    stateTag = '<span class="rn-state-tag">Nouvelle</span>';
+  } else if (ver && ver === currentAppVersion && idx === 0) {
+    stateTag = '<span class="rn-state-tag">Actuelle</span>';
+  }
+
+  const heroHtml = notes.heroImage
+    ? `<div class="rn-hero"><img src="${escapeHtml(notes.heroImage)}" alt="FlowDL v${escapeHtml(ver)}" onerror="this.parentElement.remove()"></div>`
+    : '';
+
+  const highlights = Array.isArray(notes.highlights) ? notes.highlights : [];
+  const highlightsHtml = highlights.length
+    ? `<div class="rn-highlights">${highlights
+        .map((h) => {
+          const hasImg = Boolean(h.image && h.image.trim());
+          const tagCls = ['new', 'improved', 'fix'].includes(h.tagType) ? h.tagType : 'new';
+          return `
+            <div class="rn-highlight-item">
+              <div class="rn-highlight-head">
+                ${h.tag ? `<span class="rn-tag ${tagCls}">${escapeHtml(h.tag)}</span>` : ''}
+                <h4>${escapeHtml(h.title)}</h4>
+              </div>
+              ${h.description ? `<p>${escapeHtml(h.description)}</p>` : ''}
+              ${hasImg ? `<img src="${escapeHtml(h.image)}" class="rn-highlight-img" alt="${escapeHtml(h.title)}" onerror="this.remove()">` : ''}
+            </div>
+          `;
+        })
+        .join('')}</div>`
+    : '';
+
+  const imps = Array.isArray(notes.improvements) ? notes.improvements : [];
+  const impsHtml = imps.length
+    ? `<div class="rn-list"><h4>Améliorations</h4><ul>${imps.map((i) => `<li>${escapeHtml(i)}</li>`).join('')}</ul></div>`
+    : '';
+
+  const fixes = Array.isArray(notes.fixes) ? notes.fixes : [];
+  const fixesHtml = fixes.length
+    ? `<div class="rn-list"><h4>Corrections</h4><ul>${fixes.map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul></div>`
+    : '';
+
+  section.innerHTML = `
+    <div class="rn-release-meta">
+      <span class="version-pill">v${escapeHtml(ver)}</span>
+      ${dateStr ? `<span class="rn-date">${escapeHtml(dateStr)}</span>` : ''}
+      ${stateTag}
+    </div>
+    ${heroHtml}
+    <h3 class="rn-title">${escapeHtml(notes.title || `FlowDL v${ver}`)}</h3>
+    ${notes.subtitle ? `<p class="rn-subtitle">${escapeHtml(notes.subtitle)}</p>` : ''}
+    ${highlightsHtml}
+    ${impsHtml}
+    ${fixesHtml}
+  `;
+
+  return section;
+}
+
+function showReleaseNotesModal(notesOrList, mode = 'history', updatePayload = null) {
+  const list = (Array.isArray(notesOrList) ? notesOrList : [notesOrList]).filter(Boolean);
+  if (list.length === 0 || !elements.rnModal) return;
+
   rnMode = mode;
   pendingAppUpdate = updatePayload;
 
   const isUpdate = mode === 'update';
-  elements.rnModeBadge.textContent = isUpdate ? 'Mise à jour' : 'Nouveautés';
   elements.rnModeBadge.classList.toggle('update', isUpdate);
-  elements.rnVersionChip.textContent = `v${notes.version || (updatePayload && updatePayload.latestVersion) || ''}`;
-  elements.rnDate.textContent = formatReleaseDate(notes.date);
-
-  if (notes.heroImage) {
-    elements.rnHeroImg.src = notes.heroImage;
-    elements.rnHeroWrap.classList.remove('hidden');
-    elements.rnHeroImg.onerror = () => elements.rnHeroWrap.classList.add('hidden');
+  if (isUpdate) {
+    elements.rnModeBadge.textContent = list.length > 1 ? 'Mises à jour disponibles' : 'Mise à jour disponible';
+    elements.rnCountChip.textContent = list.length > 1 ? `${list.length} versions` : `v${updatePayload.latestVersion}`;
+  } else if (mode === 'history') {
+    elements.rnModeBadge.textContent = 'Historique des versions';
+    elements.rnCountChip.textContent = list.length > 1 ? `${list.length} versions` : `v${list[0].version || currentAppVersion}`;
   } else {
-    elements.rnHeroWrap.classList.add('hidden');
+    elements.rnModeBadge.textContent = list.length > 1 ? 'Nouveautés depuis votre dernière version' : 'Nouveautés';
+    elements.rnCountChip.textContent = list.length > 1 ? `${list.length} versions` : `v${list[0].version || currentAppVersion}`;
   }
 
-  elements.rnTitle.textContent = notes.title || `FlowDL v${notes.version}`;
-  elements.rnSubtitle.textContent = notes.subtitle || '';
-  elements.rnSubtitle.classList.toggle('hidden', !notes.subtitle);
-
-  elements.rnHighlights.innerHTML = '';
-  const highlights = Array.isArray(notes.highlights) ? notes.highlights : [];
-  highlights.forEach((h) => {
-    const item = document.createElement('div');
-    const hasImg = Boolean(h.image && h.image.trim());
-    const tagCls = ['new', 'improved', 'fix'].includes(h.tagType) ? h.tagType : 'new';
-    item.className = 'rn-highlight-item';
-    item.innerHTML = `
-      <div class="rn-highlight-head">
-        ${h.tag ? `<span class="rn-tag ${tagCls}">${escapeHtml(h.tag)}</span>` : ''}
-        <h4>${escapeHtml(h.title)}</h4>
-      </div>
-      ${h.description ? `<p>${escapeHtml(h.description)}</p>` : ''}
-      ${hasImg ? `<img src="${escapeHtml(h.image)}" class="rn-highlight-img" alt="${escapeHtml(h.title)}" onerror="this.remove()">` : ''}
-    `;
-    elements.rnHighlights.appendChild(item);
+  elements.rnListContainer.innerHTML = '';
+  list.forEach((entry, idx) => {
+    elements.rnListContainer.appendChild(buildReleaseSection(entry, idx, mode));
   });
-
-  const imps = Array.isArray(notes.improvements) ? notes.improvements : [];
-  if (imps.length > 0) {
-    elements.rnImprovementsList.innerHTML = imps.map((i) => `<li>${escapeHtml(i)}</li>`).join('');
-    elements.rnImprovementsBlock.classList.remove('hidden');
-  } else {
-    elements.rnImprovementsBlock.classList.add('hidden');
-  }
-
-  const fixes = Array.isArray(notes.fixes) ? notes.fixes : [];
-  if (fixes.length > 0) {
-    elements.rnFixesList.innerHTML = fixes.map((f) => `<li>${escapeHtml(f)}</li>`).join('');
-    elements.rnFixesBlock.classList.remove('hidden');
-  } else {
-    elements.rnFixesBlock.classList.add('hidden');
-  }
+  elements.rnListContainer.scrollTop = 0;
 
   if (isUpdate) {
     elements.btnRnSecondary.classList.remove('hidden');
@@ -261,8 +375,8 @@ if (elements.btnRnPrimary) {
 
 if (elements.btnOpenWhatsNew) {
   elements.btnOpenWhatsNew.addEventListener('click', async () => {
-    const notes = await window.api.getReleaseNotes();
-    showReleaseNotesModal(notes, 'whats-new');
+    const history = await window.api.getReleaseHistory();
+    showReleaseNotesModal(history, 'history');
   });
 }
 
@@ -480,6 +594,16 @@ function showPlaylistModal(playlistData) {
 // INIT
 // --------------------------------------------------
 window.addEventListener('DOMContentLoaded', async () => {
+  runStartupSplash();
+
+  const initialTab = document.querySelector('.nav-tab.active');
+  requestAnimationFrame(() => positionNavIndicator(initialTab, true));
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      positionNavIndicator(document.querySelector(`.nav-tab[data-tab="${activeTab}"]`), true);
+    });
+  }
+
   currentSettings = await window.api.getSettings();
   applySettingsToUI(currentSettings);
 
@@ -487,6 +611,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   syncDownloadDirectories(defaultDir);
 
   await reloadHistoryUI();
+  await loadInstalledBrowsersUI();
 
   const check = await window.api.checkBinaries();
   if (!check.ready) {
@@ -502,41 +627,47 @@ window.addEventListener('DOMContentLoaded', async () => {
     elements.initOverlay.classList.add('hidden');
   }
 
-  let currentVer = '2.1.0';
   try {
-    currentVer = await window.api.getAppVersion();
+    currentAppVersion = await window.api.getAppVersion();
     const vEl = document.getElementById('settings-app-version');
     const bEl = document.getElementById('settings-version-badge');
-    if (vEl) vEl.innerText = currentVer;
-    if (bEl) bEl.innerText = 'v' + currentVer;
+    if (vEl) vEl.innerText = currentAppVersion;
+    if (bEl) bEl.innerText = 'v' + currentAppVersion;
   } catch (e) {
     console.error(e);
   }
 
-  if (currentSettings.lastSeenVersion !== currentVer) {
-    try {
-      const notes = await window.api.getReleaseNotes();
-      if (notes && (notes.title || (notes.highlights && notes.highlights.length))) {
-        showReleaseNotesModal(notes, 'whats-new');
+  // Show all release notes since lastSeenVersion (or full history on first launch), after splash finishes
+  if (currentSettings.lastSeenVersion !== currentAppVersion) {
+    window.setTimeout(async () => {
+      try {
+        const missed = await window.api.getReleaseNotesSince(currentSettings.lastSeenVersion || null);
+        if (Array.isArray(missed) && missed.length > 0) {
+          showReleaseNotesModal(missed, 'whats-new');
+        }
+      } catch (e) {
+        console.error(e);
       }
-    } catch (e) {
-      console.error(e);
-    }
+    }, 1250);
   }
 
   window.api
     .checkAppUpdate()
     .then((update) => {
       if (update && update.updateAvailable && update.downloadUrl) {
-        const notes = update.releaseNotes || {
-          version: update.latestVersion,
-          title: `FlowDL v${update.latestVersion}`,
-          subtitle: 'Une nouvelle version est disponible.',
-          highlights: [],
-          improvements: [],
-          fixes: [],
-        };
-        showReleaseNotesModal(notes, 'update', update);
+        const list = Array.isArray(update.releaseNotesList) && update.releaseNotesList.length > 0
+          ? update.releaseNotesList
+          : update.releaseNotes
+            ? [update.releaseNotes]
+            : [{
+                version: update.latestVersion,
+                title: `FlowDL v${update.latestVersion}`,
+                subtitle: 'Une nouvelle version est disponible.',
+                highlights: [],
+                improvements: [],
+                fixes: [],
+              }];
+        showReleaseNotesModal(list, 'update', update);
       }
     })
     .catch(console.error);
@@ -551,11 +682,69 @@ function syncDownloadDirectories(dir) {
   elements.thumbDir.value = dir;
 }
 
+function updateCookiesHint(browserValue) {
+  if (!elements.settingCookiesHint) return;
+  if (!browserValue || browserValue === 'none') {
+    elements.settingCookiesHint.textContent = "Utile pour les contenus soumis à une limite d'âge ou réservés aux membres.";
+  } else {
+    elements.settingCookiesHint.textContent = 'Votre session reste sur votre ordinateur et est utilisée uniquement au téléchargement.';
+  }
+}
+
+async function loadInstalledBrowsersUI() {
+  if (!elements.settingCookiesBrowser || !window.api.getInstalledBrowsers) return;
+  try {
+    const browsers = await window.api.getInstalledBrowsers();
+    if (!Array.isArray(browsers) || browsers.length === 0) return;
+    const saved = currentSettings.cookiesBrowser || 'none';
+    elements.settingCookiesBrowser.innerHTML = '';
+    const sorted = [
+      ...browsers.filter((b) => b.id === 'none'),
+      ...browsers.filter((b) => b.id !== 'none' && b.detected),
+      ...browsers.filter((b) => b.id !== 'none' && !b.detected),
+    ];
+    sorted.forEach((b) => {
+      const opt = document.createElement('option');
+      opt.value = b.id;
+      opt.textContent = b.id === 'none' ? b.label : (b.detected ? b.label : `${b.label} (non détecté)`);
+      elements.settingCookiesBrowser.appendChild(opt);
+    });
+    elements.settingCookiesBrowser.value = sorted.some((b) => b.id === saved) ? saved : 'none';
+    updateCookiesHint(elements.settingCookiesBrowser.value);
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+function focusCookiesSetting() {
+  switchTab('tab-settings');
+  window.setTimeout(() => {
+    const row = elements.settingCookiesRow;
+    if (!row) return;
+    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    row.classList.remove('is-highlighted');
+    void row.offsetWidth;
+    row.classList.add('is-highlighted');
+    if (elements.settingCookiesBrowser) elements.settingCookiesBrowser.focus();
+  }, 240);
+}
+
 function applySettingsToUI(settings) {
   elements.settingDefaultDir.value = settings.downloadDir || '';
   if (elements.settingCleanAccents) elements.settingCleanAccents.checked = settings.cleanFilenamesAccents !== false;
   elements.settingAutoMetadata.checked = settings.autoEmbedMetadata !== false;
   elements.settingAutoThumbnail.checked = settings.autoEmbedThumbnail !== false;
+  if (elements.settingMaxConcurrent) {
+    const val = Math.max(1, Math.min(5, Number(settings.maxConcurrentDownloads) || 2));
+    elements.settingMaxConcurrent.value = String(val);
+  }
+  if (elements.settingCookiesBrowser) {
+    const browserVal = settings.cookiesBrowser || 'none';
+    if (Array.from(elements.settingCookiesBrowser.options).some((o) => o.value === browserVal)) {
+      elements.settingCookiesBrowser.value = browserVal;
+    }
+    updateCookiesHint(browserVal);
+  }
   elements.settingMinimizeTray.checked = settings.minimizeToTrayOnClose !== false;
   elements.settingEnableTray.checked = settings.enableTrayIcon !== false;
   if (elements.settingHideDock) elements.settingHideDock.checked = Boolean(settings.hideDockIconWhenHidden);
@@ -570,12 +759,20 @@ async function saveCurrentSettings() {
   if (elements.settingCleanAccents) currentSettings.cleanFilenamesAccents = elements.settingCleanAccents.checked;
   currentSettings.autoEmbedMetadata = elements.settingAutoMetadata.checked;
   currentSettings.autoEmbedThumbnail = elements.settingAutoThumbnail.checked;
+  if (elements.settingMaxConcurrent) {
+    currentSettings.maxConcurrentDownloads = Math.max(1, Math.min(5, Number(elements.settingMaxConcurrent.value) || 2));
+  }
+  if (elements.settingCookiesBrowser) {
+    currentSettings.cookiesBrowser = elements.settingCookiesBrowser.value || 'none';
+    updateCookiesHint(currentSettings.cookiesBrowser);
+  }
   currentSettings.minimizeToTrayOnClose = elements.settingMinimizeTray.checked;
   currentSettings.enableTrayIcon = elements.settingEnableTray.checked;
   if (elements.settingHideDock) currentSettings.hideDockIconWhenHidden = elements.settingHideDock.checked;
   currentSettings.showConsoleLog = elements.settingShowConsole.checked;
   elements.logPanel.classList.toggle('collapsed', !currentSettings.showConsoleLog);
   await window.api.saveSettings(currentSettings);
+  processQueue();
 }
 
 window.api.onSettingsUpdated((updated) => {
@@ -586,18 +783,11 @@ window.api.onSettingsUpdated((updated) => {
 });
 
 // --------------------------------------------------
-// NAVIGATION
+// NAVIGATION & CONTROLS
 // --------------------------------------------------
 elements.navTabs.forEach((tab) => {
   tab.addEventListener('click', () => switchTab(tab.getAttribute('data-tab')));
 });
-
-function switchTab(tabId) {
-  activeTab = tabId;
-  elements.navTabs.forEach((t) => t.classList.toggle('active', t.getAttribute('data-tab') === tabId));
-  elements.tabPanels.forEach((p) => p.classList.toggle('active', p.id === tabId));
-  if (tabId === 'tab-history') reloadHistoryUI();
-}
 
 document.querySelectorAll('.btn-paste-target').forEach((btn) => {
   btn.addEventListener('click', async () => {
@@ -633,6 +823,8 @@ elements.btnSettingBrowseDir.addEventListener('click', async () => {
   elements.settingCleanAccents,
   elements.settingAutoMetadata,
   elements.settingAutoThumbnail,
+  elements.settingMaxConcurrent,
+  elements.settingCookiesBrowser,
   elements.settingMinimizeTray,
   elements.settingEnableTray,
   elements.settingHideDock,
@@ -682,7 +874,7 @@ function normalizeAndDetectUrl(rawUrl) {
     else if (/tiktok\.com/i.test(hostLower)) platform = { key: 'tiktok', name: 'TikTok', color: '#22d3ee' };
     else if (/twitch\.tv/i.test(hostLower)) platform = { key: 'twitch', name: 'Twitch', color: '#a78bfa' };
     else if (/(?:instagram\.com|instagr\.am)/i.test(hostLower)) platform = { key: 'instagram', name: 'Instagram', color: '#f472b6' };
-    else if (/soundcloud\.com/i.test(hostLower)) platform = { key: 'soundcloud', name: 'SoundCloud', color: '#fb923c' };
+    else if (/(?:soundcloud\.com|snd\.sc)/i.test(hostLower)) platform = { key: 'soundcloud', name: 'SoundCloud', color: '#fb923c' };
     else if (/vimeo\.com/i.test(hostLower)) platform = { key: 'vimeo', name: 'Vimeo', color: '#38bdf8' };
     else if (/(?:twitter\.com|x\.com)/i.test(hostLower)) platform = { key: 'twitter', name: 'X / Twitter', color: '#94a3b8' };
     else if (/(?:dailymotion\.com|dai\.ly)/i.test(hostLower)) platform = { key: 'dailymotion', name: 'Dailymotion', color: '#60a5fa' };
@@ -755,26 +947,263 @@ function extractTrackAndArtist(metadata) {
   return { track: track || cleanTitle, artist: artist || 'Artiste', suggestedTitle: track && artist ? `${track} - ${artist}` : cleanTitle };
 }
 
-async function startSingleDownload(mode, url, format, quality, destDir, options = {}, trackMetadata = null) {
-  const container = mode === 'video' ? elements.videoQueueList : mode === 'audio' ? elements.audioQueueList : elements.thumbQueueList;
-  const taskId = `task_${mode}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-  const emptyState = container.querySelector('.empty-state');
-  if (emptyState) emptyState.classList.add('hidden');
-  createTaskCard(mode, taskId, url, container);
-  if (trackMetadata) updateTaskCardMetadata(taskId, { title: trackMetadata.title, artist: trackMetadata.uploader });
+function getQueueContainer(mode) {
+  return mode === 'video' ? elements.videoQueueList : mode === 'audio' ? elements.audioQueueList : elements.thumbQueueList;
+}
+
+function getMaxConcurrent() {
+  return Math.max(1, Math.min(5, Number(currentSettings.maxConcurrentDownloads) || 2));
+}
+
+function updateQueueHeaders() {
+  ['video', 'audio', 'thumbnail'].forEach((mode) => {
+    const key = mode === 'thumbnail' ? 'thumb' : mode;
+    const summaryEl = document.getElementById(`${key}-queue-summary`);
+    const clearBtn = document.getElementById(`btn-clear-${key}-queue`);
+    const tasks = Array.from(activeTasks.values()).filter((t) => t.mode === mode && t.inDom !== false);
+    const running = tasks.filter((t) => t.status === 'downloading' || t.status === 'preparing').length;
+    const queued = tasks.filter((t) => t.status === 'queued').length;
+    const done = tasks.filter((t) => t.status === 'finished' || t.status === 'failed' || t.status === 'cancelled').length;
+
+    if (summaryEl) {
+      const parts = [];
+      if (running > 0) parts.push(`${running} en cours`);
+      if (queued > 0) parts.push(`${queued} en attente`);
+      if (parts.length > 0) {
+        summaryEl.textContent = parts.join(' · ');
+        summaryEl.classList.remove('hidden');
+      } else {
+        summaryEl.classList.add('hidden');
+      }
+    }
+    if (clearBtn) {
+      clearBtn.classList.toggle('hidden', done === 0);
+    }
+  });
+}
+
+function clearFinishedInPane(mode) {
+  const container = getQueueContainer(mode);
+  if (!container) return;
+  Array.from(activeTasks.values())
+    .filter((t) => t.mode === mode && (t.status === 'finished' || t.status === 'failed' || t.status === 'cancelled'))
+    .forEach((t) => {
+      const card = document.getElementById(t.id);
+      if (card) removeTaskCardElement(card, container, t.id);
+      else activeTasks.delete(t.id);
+    });
+  updateQueueHeaders();
+}
+
+function removeTaskCardElement(card, container, taskId) {
+  const task = activeTasks.get(taskId);
+  if (task) task.inDom = false;
+  card.classList.add('is-removing');
+  window.setTimeout(() => {
+    card.remove();
+    activeTasks.delete(taskId);
+    if (container && container.querySelectorAll('.download-item').length === 0) {
+      const emptyState = container.querySelector('.empty-state');
+      if (emptyState) emptyState.classList.remove('hidden');
+    }
+    updateQueueHeaders();
+  }, 200);
+}
+
+['video', 'audio', 'thumbnail'].forEach((mode) => {
+  const key = mode === 'thumbnail' ? 'thumb' : mode;
+  const btn = document.getElementById(`btn-clear-${key}-queue`);
+  if (btn) btn.addEventListener('click', () => clearFinishedInPane(mode));
+});
+
+function setCardVisualState(taskId, stateName, statusText, opts = {}) {
+  const card = document.getElementById(taskId);
+  if (!card) return;
+  const dot = card.querySelector('.status-live-dot');
+  const statusEl = card.querySelector('.item-status');
+  const pb = card.querySelector('.item-progress-bar');
+  const pctEl = card.querySelector('.item-percent');
+
+  card.classList.toggle('is-active', stateName === 'preparing' || stateName === 'downloading');
+  card.classList.toggle('is-failed', stateName === 'error');
+
+  if (dot) {
+    dot.className = 'status-live-dot';
+    if (stateName === 'preparing' || stateName === 'downloading') dot.classList.add('pulsing');
+    else dot.classList.add(stateName);
+  }
+  if (statusEl) {
+    if (statusText !== undefined) statusEl.innerText = statusText;
+    if (stateName === 'finished') statusEl.style.color = '#34d399';
+    else if (stateName === 'error') statusEl.style.color = '#f43f5e';
+    else if (stateName === 'cancelled') statusEl.style.color = '#fbbf24';
+    else if (stateName === 'queued') statusEl.style.color = 'var(--text-muted)';
+    else statusEl.style.color = '';
+  }
+  if (pb) {
+    pb.classList.remove('indeterminate', 'active', 'queued', 'finished', 'error', 'cancelled');
+    if (opts.indeterminate) {
+      pb.classList.add('indeterminate');
+      pb.style.width = '38%';
+    } else if (stateName === 'downloading') {
+      pb.classList.add('active');
+    } else if (stateName === 'queued') {
+      pb.classList.add('queued');
+      pb.style.width = '100%';
+    } else if (stateName === 'finished') {
+      pb.classList.add('finished');
+      pb.style.width = '100%';
+    } else if (stateName === 'error') {
+      pb.classList.add('error');
+      pb.style.width = '100%';
+    } else if (stateName === 'cancelled') {
+      pb.classList.add('cancelled');
+      pb.style.width = '100%';
+    }
+  }
+  if (pctEl && opts.percentText !== undefined) {
+    pctEl.innerText = opts.percentText;
+  }
+}
+
+async function launchQueuedDownload(task) {
+  task.status = 'downloading';
+  updateQueueHeaders();
+  const card = document.getElementById(task.id);
+  const bc = card?.querySelector('.btn-cancel-task');
+  if (bc) bc.style.display = '';
+  const initialMsg = task.isResume ? 'Reprise du téléchargement...' : 'Préparation du flux...';
+  setCardVisualState(task.id, 'downloading', initialMsg, { indeterminate: true, percentText: '' });
+
+  const res = await window.api.startDownload({
+    taskId: task.id,
+    url: task.url,
+    mode: task.mode,
+    format: task.format,
+    quality: task.quality,
+    destDir: task.destDir,
+    conflictAction: task.conflictAction || 'replace',
+    thumbnailUrl: task.thumbnail || extractYouTubeThumbnail(task.url),
+    embedMetadata: task.options?.embedMetadata,
+    embedThumbnail: task.options?.embedThumbnail,
+    isResume: Boolean(task.isResume),
+  });
+  if (!res || !res.started) {
+    updateTaskCardError(task.id, 'Impossible de démarrer le téléchargement.', 'generic', false);
+    processQueue();
+  }
+}
+
+function enqueueDownload(taskId) {
+  const task = activeTasks.get(taskId);
+  if (!task || task.cancelledBeforeStart || task.inDom === false) return;
+  if (!downloadQueueOrder.includes(taskId)) downloadQueueOrder.push(taskId);
+  task.status = 'queued';
+  setCardVisualState(taskId, 'queued', 'En attente dans la file...', { percentText: '' });
+  updateQueueHeaders();
+  processQueue();
+}
+
+function processQueue() {
+  const maxSlots = getMaxConcurrent();
+  let runningCount = 0;
+  for (const t of activeTasks.values()) {
+    if (t.status === 'downloading') runningCount += 1;
+  }
+  while (runningCount < maxSlots && downloadQueueOrder.length > 0) {
+    const nextId = downloadQueueOrder.shift();
+    const task = activeTasks.get(nextId);
+    if (!task || task.status !== 'queued' || task.inDom === false || task.cancelledBeforeStart) continue;
+    runningCount += 1;
+    launchQueuedDownload(task);
+  }
+  updateQueueHeaders();
+}
+
+function retryTask(taskId) {
+  const task = activeTasks.get(taskId);
+  if (!task) return;
+  const card = document.getElementById(taskId);
+  if (card) {
+    const oldActions = card.querySelector('.item-actions');
+    if (oldActions) oldActions.remove();
+    const bc = card.querySelector('.btn-cancel-task');
+    if (bc) bc.style.display = '';
+    card.querySelector('.meta-speed').innerText = '';
+    card.querySelector('.meta-eta').innerText = '';
+  }
+  task.cancelledBeforeStart = false;
+  task.isResume = true;
+  enqueueDownload(taskId);
+}
+
+function stopCardStatusTicker(taskId) {
+  const task = activeTasks.get(taskId);
+  if (task && task.statusTimer) {
+    window.clearTimeout(task.statusTimer);
+    task.statusTimer = null;
+  }
+}
+
+function startMetadataStatusTicker(taskId, mode, platformKey) {
+  stopCardStatusTicker(taskId);
+  const task = activeTasks.get(taskId);
+  if (!task) return;
+  const artLabel = mode === 'audio' || platformKey === 'soundcloud'
+    ? 'Récupération de la pochette...'
+    : 'Récupération de la miniature...';
+  task.statusTimer = window.setTimeout(() => {
+    const cur = activeTasks.get(taskId);
+    if (cur && cur.status === 'preparing' && !cur.cancelledBeforeStart) {
+      updateTaskCardStatus(taskId, artLabel);
+    }
+  }, 850);
+}
+
+function buildProvisionalTitle(platform, mode) {
+  const platName = platform && platform.key !== 'generic' && platform.key !== 'invalid' ? platform.name : '';
+  if (platName) {
+    if (mode === 'audio' || platform.key === 'soundcloud') return `Nouveau titre ${platName}`;
+    if (mode === 'thumbnail') return `Miniature ${platName}`;
+    return `Nouvelle vidéo ${platName}`;
+  }
+  if (mode === 'audio') return 'Nouvel audio';
+  if (mode === 'thumbnail') return 'Nouvelle miniature';
+  return 'Nouvelle vidéo';
+}
+
+async function resolveAndEnqueueTask(taskId, mode, url, format, quality, destDir, options = {}, trackMetadata = null, platform = null) {
+  const task = activeTasks.get(taskId);
+  if (!task || task.cancelledBeforeStart) return;
+  const pKey = platform?.key || 'generic';
+  const artWord = mode === 'audio' || pKey === 'soundcloud' ? 'de la pochette' : 'de la miniature';
+  const fetchMsg = trackMetadata?.title
+    ? `Récupération ${artWord}...`
+    : 'Récupération du titre...';
+
+  setCardVisualState(taskId, 'preparing', fetchMsg, { indeterminate: true, percentText: '' });
+  startMetadataStatusTicker(taskId, mode, pKey);
 
   let conflictAction = 'replace';
-  updateTaskCardStatus(taskId, 'Analyse...');
   const meta = await window.api.getMetadata(url);
+  stopCardStatusTicker(taskId);
+  if (!activeTasks.has(taskId) || activeTasks.get(taskId).cancelledBeforeStart) return;
+
   let resolvedThumbUrl = null;
   if (meta && meta.success) {
     if (meta.title) {
       updateTaskCardMetadata(taskId, meta);
       if (mode === 'audio') attachSuggestionButton(taskId, meta);
       const check = await window.api.checkExistingFile({ title: meta.title, mode, format, destDir, url });
+      if (!activeTasks.has(taskId) || activeTasks.get(taskId).cancelledBeforeStart) return;
       if (check && check.exists) {
+        setCardVisualState(taskId, 'queued', 'En attente de confirmation...', { percentText: '' });
         const choice = await showConflictModal(check.fileName || `${check.title}.${check.ext}`);
-        if (choice === 'ignore') { updateTaskCardCancelled(taskId, 'Ignoré'); return; }
+        if (!activeTasks.has(taskId) || activeTasks.get(taskId).cancelledBeforeStart) return;
+        if (choice === 'ignore') {
+          updateTaskCardCancelled(taskId, 'Ignoré');
+          return;
+        }
         conflictAction = choice;
       }
     }
@@ -782,42 +1211,83 @@ async function startSingleDownload(mode, url, format, quality, destDir, options 
   }
   if (!resolvedThumbUrl) resolvedThumbUrl = extractYouTubeThumbnail(url);
 
-  const res = await window.api.startDownload({
-    taskId, url, mode, format, quality, destDir, conflictAction,
-    thumbnailUrl: resolvedThumbUrl,
-    embedMetadata: options.embedMetadata,
-    embedThumbnail: options.embedThumbnail,
-  });
-  if (!res.started) {
-    updateTaskCardError(taskId, 'Échec');
-  } else {
-    const existing = activeTasks.get(taskId) || {};
-    activeTasks.set(taskId, { ...existing, id: taskId, url, mode, format, quality, destDir, thumbnail: existing.thumbnail || resolvedThumbUrl });
-  }
+  const cur = activeTasks.get(taskId);
+  if (!cur || cur.cancelledBeforeStart) return;
+  cur.conflictAction = conflictAction;
+  cur.thumbnail = cur.thumbnail || resolvedThumbUrl;
+  cur.format = format;
+  cur.quality = quality;
+  cur.destDir = destDir;
+  cur.options = options;
+  enqueueDownload(taskId);
+}
+
+async function startSingleDownload(mode, url, format, quality, destDir, options = {}, trackMetadata = null) {
+  const parsed = normalizeAndDetectUrl(url);
+  const platform = parsed.platform;
+  const container = getQueueContainer(mode);
+  const taskId = `task_${mode}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const emptyState = container.querySelector('.empty-state');
+  if (emptyState) emptyState.classList.add('hidden');
+  createTaskCard(mode, taskId, url, container, { platform, format, quality, destDir, options, trackMetadata });
+  if (trackMetadata) updateTaskCardMetadata(taskId, { title: trackMetadata.title, artist: trackMetadata.uploader });
+  updateQueueHeaders();
+  resolveAndEnqueueTask(taskId, mode, url, format, quality, destDir, options, trackMetadata, platform);
 }
 
 async function handleDownloadTrigger(mode, rawUrl, format, quality, destDir, options = {}) {
   const parsedUrl = normalizeAndDetectUrl(rawUrl);
   if (!parsedUrl.valid) return;
   const url = parsedUrl.url;
-  if (mode === 'video' && parsedUrl.platform.key === 'soundcloud') {
+  const platform = parsedUrl.platform;
+  if (mode === 'video' && platform.key === 'soundcloud') {
     logMsg('[INFO] SoundCloud : extraction audio.');
   }
+
+  // Create the task card INSTANTLY before any network call so slow connections never look frozen.
+  const container = getQueueContainer(mode);
+  const taskId = `task_${mode}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const emptyState = container.querySelector('.empty-state');
+  if (emptyState) emptyState.classList.add('hidden');
+  createTaskCard(mode, taskId, url, container, { platform, format, quality, destDir, options });
+  const connectMsg = platform && platform.key !== 'generic'
+    ? `Connexion à ${platform.name}...`
+    : 'Analyse du lien...';
+  setCardVisualState(taskId, 'preparing', connectMsg, { indeterminate: true, percentText: '' });
+  updateQueueHeaders();
+
+  const looksLikeList = /[?&]list=|\/sets\/|\/playlists?\//i.test(url);
+  if (looksLikeList) {
+    updateTaskCardStatus(taskId, 'Récupération de la playlist...');
+  }
+
   logMsg('[INFO] Analyse du lien...');
   const playlistInfo = await window.api.getPlaylistInfo(url);
+  const placeholderTask = activeTasks.get(taskId);
+  if (!placeholderTask || placeholderTask.cancelledBeforeStart) return;
+
   if (playlistInfo && playlistInfo.success && playlistInfo.isPlaylist && playlistInfo.items && playlistInfo.items.length > 1) {
+    const placeholderCard = document.getElementById(taskId);
+    if (placeholderCard) {
+      placeholderCard.remove();
+      activeTasks.delete(taskId);
+    }
+    if (container.querySelectorAll('.download-item').length === 0 && emptyState) {
+      emptyState.classList.remove('hidden');
+    }
+    updateQueueHeaders();
     const selectedItems = await showPlaylistModal(playlistInfo);
     if (selectedItems && selectedItems.length > 0) {
       selectedItems.forEach((item) => startSingleDownload(mode, item.url, format, quality, destDir, options, item));
     }
     return;
   }
-  if (playlistInfo && !playlistInfo.success && /privé|private|login|403|401/i.test(playlistInfo.error || '')) {
-    elements.updateModal.classList.remove('hidden');
-    logMsg(`[ERR] ${playlistInfo.error}`);
-    return;
+
+  // Never abort before trying metadata + startDownload (avoids false positives on SoundCloud secret links / transient 403)
+  if (playlistInfo && !playlistInfo.success) {
+    logMsg(`[INFO] Vérification playlist ignorée : ${playlistInfo.error}`);
   }
-  startSingleDownload(mode, url, format, quality, destDir, options);
+  resolveAndEnqueueTask(taskId, mode, url, format, quality, destDir, options, null, platform);
 }
 
 elements.btnDownloadVideo.addEventListener('click', () => {
@@ -872,47 +1342,77 @@ elements.btnDownloadThumb.addEventListener('click', () => {
 // --------------------------------------------------
 // TASK CARDS
 // --------------------------------------------------
-function createTaskCard(mode, taskId, url, container) {
+function createTaskCard(mode, taskId, url, container, metaInit = {}) {
   const initialThumb = extractYouTubeThumbnail(url);
-  activeTasks.set(taskId, { id: taskId, url, mode, status: 'downloading', thumbnail: initialThumb });
+  const platform = metaInit.platform || normalizeAndDetectUrl(url).platform;
+  activeTasks.set(taskId, {
+    id: taskId,
+    url,
+    mode,
+    platform,
+    format: metaInit.format,
+    quality: metaInit.quality,
+    destDir: metaInit.destDir,
+    options: metaInit.options || {},
+    status: 'preparing',
+    inDom: true,
+    cancelledBeforeStart: false,
+    isResume: false,
+    thumbnail: initialThumb,
+  });
+
+  const placeholderTitle = metaInit.trackMetadata?.title || buildProvisionalTitle(platform, mode);
+  const thumbIcon = mode === 'audio' || platform?.key === 'soundcloud' ? 'music' : mode === 'thumbnail' ? 'image' : 'video';
   const card = document.createElement('div');
-  card.className = 'download-item';
+  card.className = 'download-item is-active';
   card.id = taskId;
   const thumbInner = initialThumb
-    ? `<img src="${escapeHtml(initialThumb)}" class="item-thumb" alt="" onerror="this.src='icone.png'">`
-    : '<div class="spinner" style="width:16px;height:16px;border-width:2px;margin:0"></div>';
+    ? `<img src="${escapeHtml(initialThumb)}" class="item-thumb fade-in" alt="" onerror="this.src='icone.png'">`
+    : `<div class="thumb-skeleton">${svgIcon(thumbIcon)}</div>`;
   card.innerHTML = `
     <div class="item-thumb-wrap">${thumbInner}</div>
     <div class="item-details">
       <div class="item-title-row">
-        <div class="item-title" title="${escapeHtml(url)}">${escapeHtml(url)}</div>
+        <div class="item-title${metaInit.trackMetadata?.title ? '' : ' is-placeholder'}" title="${escapeHtml(url)}">${escapeHtml(placeholderTitle)}</div>
         <button class="btn-cancel-task" title="Annuler" type="button">Annuler</button>
         <button class="btn-hide-queue" title="Retirer" aria-label="Retirer" type="button">${svgIcon('x')}</button>
       </div>
-      <div class="item-status-row"><span class="item-status">Analyse...</span><span class="item-percent">0%</span></div>
-      <div class="item-progress-track"><div class="item-progress-bar"></div></div>
+      <div class="item-status-row">
+        <span class="status-live-wrap">
+          <span class="status-live-dot pulsing"></span>
+          <span class="item-status">Analyse du lien...</span>
+        </span>
+        <span class="item-percent"></span>
+      </div>
+      <div class="item-progress-track"><div class="item-progress-bar indeterminate"></div></div>
       <div class="item-meta"><span class="meta-speed"></span><span class="meta-eta"></span></div>
       <div class="suggestion-slot"></div>
     </div>
   `;
   card.querySelector('.btn-cancel-task').addEventListener('click', async () => {
     const task = activeTasks.get(taskId);
-    if (task) task.status = 'cancelled';
+    if (!task) return;
+    stopCardStatusTicker(taskId);
+    if (task.status === 'preparing' || task.status === 'queued') {
+      task.cancelledBeforeStart = true;
+      updateTaskCardCancelled(taskId, 'Annulé');
+      processQueue();
+      return;
+    }
+    task.status = 'cancelled';
     updateTaskCardCancelled(taskId, 'Annulation...');
     await window.api.cancelDownload(taskId);
+    processQueue();
   });
   card.querySelector('.btn-hide-queue').addEventListener('click', async () => {
     const task = activeTasks.get(taskId);
-    if (task && task.status === 'downloading') await window.api.cancelDownload(taskId);
-    card.style.opacity = '0';
-    card.style.transform = 'translateY(-4px)';
-    setTimeout(() => {
-      card.remove();
-      if (container.querySelectorAll('.download-item').length === 0) {
-        const emptyState = container.querySelector('.empty-state');
-        if (emptyState) emptyState.classList.remove('hidden');
-      }
-    }, 180);
+    if (task) {
+      stopCardStatusTicker(taskId);
+      task.cancelledBeforeStart = true;
+      if (task.status === 'downloading') await window.api.cancelDownload(taskId);
+    }
+    removeTaskCardElement(card, container, taskId);
+    processQueue();
   });
   container.insertBefore(card, container.firstChild);
 }
@@ -929,12 +1429,23 @@ function updateTaskCardMetadata(taskId, metadata) {
   activeTasks.set(taskId, task);
   const thumbUrl = task.thumbnail || extractYouTubeThumbnail(task.url);
   if (thumbUrl) {
-    card.querySelector('.item-thumb-wrap').innerHTML = `<img src="${escapeHtml(thumbUrl)}" class="item-thumb" alt="" onerror="this.src='icone.png'">`;
+    const wrap = card.querySelector('.item-thumb-wrap');
+    const existingImg = wrap?.querySelector('img.item-thumb');
+    if (wrap && (!existingImg || existingImg.getAttribute('src') !== thumbUrl)) {
+      const img = document.createElement('img');
+      img.className = 'item-thumb fade-in';
+      img.alt = '';
+      img.src = thumbUrl;
+      img.onerror = () => { img.src = 'icone.png'; };
+      wrap.innerHTML = '';
+      wrap.appendChild(img);
+    }
   }
   if (metadata.title) {
     const titleEl = card.querySelector('.item-title');
     titleEl.innerText = metadata.title;
     titleEl.title = metadata.title;
+    titleEl.classList.remove('is-placeholder');
   }
 }
 
@@ -988,32 +1499,81 @@ function updateTaskCardCancelled(taskId, msg = 'Annulé') {
   if (!card) return;
   const task = activeTasks.get(taskId);
   if (task) task.status = 'cancelled';
-  const s = card.querySelector('.item-status');
-  s.innerText = msg;
-  s.style.color = '#fbbf24';
-  card.querySelector('.item-percent').innerText = '';
-  const pb = card.querySelector('.item-progress-bar');
-  pb.style.width = '100%';
-  pb.className = 'item-progress-bar cancelled';
+  setCardVisualState(taskId, 'cancelled', msg, { percentText: '' });
   const bc = card.querySelector('.btn-cancel-task');
   if (bc) bc.style.display = 'none';
   card.querySelector('.meta-speed').innerText = '';
   card.querySelector('.meta-eta').innerText = '';
+
+  const details = card.querySelector('.item-details');
+  if (details && !card.querySelector('.item-actions') && msg !== 'Ignoré' && msg !== 'Annulation...') {
+    const actionsRow = document.createElement('div');
+    actionsRow.className = 'item-actions';
+    actionsRow.innerHTML = `<button class="btn-action btn-retry" type="button">${svgIcon('refresh')}<span>Reprendre</span></button>`;
+    actionsRow.querySelector('.btn-retry').addEventListener('click', () => retryTask(taskId));
+    details.appendChild(actionsRow);
+  }
+  updateQueueHeaders();
 }
 
-function updateTaskCardError(taskId, msg) {
+function updateTaskCardError(taskId, msg, errorKind = 'generic', needsUpdate = false) {
   const card = document.getElementById(taskId);
   if (!card) return;
   const task = activeTasks.get(taskId);
-  if (task) task.status = 'failed';
-  const s = card.querySelector('.item-status');
-  s.innerText = msg || 'Échec';
-  s.style.color = '#f43f5e';
-  const pb = card.querySelector('.item-progress-bar');
-  pb.style.width = '100%';
-  pb.className = 'item-progress-bar error';
+  if (task) {
+    task.status = 'failed';
+    task.errorKind = errorKind;
+  }
+  setCardVisualState(taskId, 'error', msg || 'Échec', { percentText: '' });
   const bc = card.querySelector('.btn-cancel-task');
   if (bc) bc.style.display = 'none';
+  card.querySelector('.meta-speed').innerText = '';
+  card.querySelector('.meta-eta').innerText = '';
+
+  const details = card.querySelector('.item-details');
+  if (details) {
+    const oldActions = card.querySelector('.item-actions');
+    if (oldActions) oldActions.remove();
+    const actionsRow = document.createElement('div');
+    actionsRow.className = 'item-actions';
+
+    if (errorKind !== 'drm') {
+      const retryBtn = document.createElement('button');
+      retryBtn.className = 'btn-action btn-retry';
+      retryBtn.type = 'button';
+      retryBtn.innerHTML = `${svgIcon('refresh')}<span>Réessayer</span>`;
+      retryBtn.addEventListener('click', () => retryTask(taskId));
+      actionsRow.appendChild(retryBtn);
+    }
+
+    if (errorKind === 'age_or_login' && (!currentSettings.cookiesBrowser || currentSettings.cookiesBrowser === 'none')) {
+      const sessionBtn = document.createElement('button');
+      sessionBtn.className = 'btn-action btn-warn-action';
+      sessionBtn.type = 'button';
+      sessionBtn.innerHTML = `${svgIcon('user')}<span>Utiliser ma session</span>`;
+      sessionBtn.addEventListener('click', focusCookiesSetting);
+      actionsRow.appendChild(sessionBtn);
+    } else if (errorKind === 'cookies_error') {
+      const sessionBtn = document.createElement('button');
+      sessionBtn.className = 'btn-action btn-warn-action';
+      sessionBtn.type = 'button';
+      sessionBtn.innerHTML = `${svgIcon('user')}<span>Changer de navigateur</span>`;
+      sessionBtn.addEventListener('click', focusCookiesSetting);
+      actionsRow.appendChild(sessionBtn);
+    }
+
+    if (needsUpdate || errorKind === 'needs_update') {
+      const updBtn = document.createElement('button');
+      updBtn.className = 'btn-action btn-warn-action';
+      updBtn.type = 'button';
+      updBtn.innerHTML = `${svgIcon('cloud-dl')}<span>Mettre à jour</span>`;
+      updBtn.addEventListener('click', triggerYtdlpUpdate);
+      actionsRow.appendChild(updBtn);
+    }
+
+    if (actionsRow.children.length > 0) details.appendChild(actionsRow);
+  }
+  updateQueueHeaders();
 }
 
 function makeTaskCardInteractive(taskId, filePath) {
@@ -1026,6 +1586,7 @@ function makeTaskCardInteractive(taskId, filePath) {
   task.filePath = filePath;
   if (!task.thumbnail) task.thumbnail = extractYouTubeThumbnail(task.url);
   activeTasks.set(taskId, task);
+  updateQueueHeaders();
   if (card.querySelector('.item-actions')) return;
   const titleEl = card.querySelector('.item-title');
   const actionsRow = document.createElement('div');
@@ -1076,36 +1637,48 @@ function makeTaskCardInteractive(taskId, filePath) {
 // --------------------------------------------------
 // BACKEND EVENTS
 // --------------------------------------------------
-window.api.onDownloadProgress(({ taskId, percent, speed, eta, status }) => {
+window.api.onDownloadProgress(({ taskId, percent, speed, eta, status, stage }) => {
   const card = document.getElementById(taskId);
   if (!card) return;
+  const task = activeTasks.get(taskId);
+  if (task && (task.status === 'cancelled' || task.status === 'failed' || task.status === 'finished')) return;
+
+  const isIndeterminate = stage === 'starting' || stage === 'retrying' || stage === 'resuming';
   if (percent !== undefined) {
-    card.querySelector('.item-percent').innerText = `${Math.round(percent)}%`;
-    card.querySelector('.item-progress-bar').style.width = `${percent}%`;
+    setCardVisualState(taskId, 'downloading', status, { percentText: `${Math.round(percent)}%` });
+    const pb = card.querySelector('.item-progress-bar');
+    if (pb) pb.style.width = `${Math.max(2, percent)}%`;
+  } else if (isIndeterminate) {
+    setCardVisualState(taskId, 'downloading', status, { indeterminate: true, percentText: '' });
+  } else if (status) {
+    card.querySelector('.item-status').innerText = status;
   }
-  if (status) card.querySelector('.item-status').innerText = status;
   if (speed) card.querySelector('.meta-speed').innerText = speed;
   if (eta) card.querySelector('.meta-eta').innerText = `Restant : ${eta}`;
 });
 
-window.api.onDownloadStatus(({ taskId, success, cancelled, error, needsUpdate, filePath }) => {
+window.api.onDownloadStatus(({ taskId, success, cancelled, error, errorKind, needsUpdate, filePath }) => {
   const card = document.getElementById(taskId);
-  if (!card) return;
-  if (cancelled) { updateTaskCardCancelled(taskId); return; }
+  if (!card) {
+    const t = activeTasks.get(taskId);
+    if (t) t.status = cancelled ? 'cancelled' : success ? 'finished' : 'failed';
+    processQueue();
+    return;
+  }
+  if (cancelled) {
+    updateTaskCardCancelled(taskId);
+    processQueue();
+    return;
+  }
   if (success) {
-    const s = card.querySelector('.item-status');
-    s.innerText = 'Terminé';
-    s.style.color = '#34d399';
-    card.querySelector('.item-percent').innerText = '100%';
-    const pb = card.querySelector('.item-progress-bar');
-    pb.style.width = '100%';
-    pb.className = 'item-progress-bar finished';
+    setCardVisualState(taskId, 'finished', 'Terminé', { percentText: '100%' });
     card.querySelector('.meta-speed').innerText = '';
     card.querySelector('.meta-eta').innerText = '';
     makeTaskCardInteractive(taskId, filePath);
+    processQueue();
   } else {
-    updateTaskCardError(taskId, error || 'Échec');
-    if (needsUpdate) elements.updateModal.classList.remove('hidden');
+    updateTaskCardError(taskId, error || 'Échec', errorKind || 'generic', Boolean(needsUpdate));
+    processQueue();
   }
 });
 
@@ -1252,15 +1825,19 @@ if (btnCheckUpdateSettings) {
       const currentVer = await window.api.getAppVersion();
       const update = await window.api.checkAppUpdate();
       if (update && update.updateAvailable && update.downloadUrl) {
-        const notes = update.releaseNotes || {
-          version: update.latestVersion,
-          title: `FlowDL v${update.latestVersion}`,
-          subtitle: 'Une nouvelle version est disponible.',
-          highlights: [],
-          improvements: [],
-          fixes: [],
-        };
-        showReleaseNotesModal(notes, 'update', update);
+        const list = Array.isArray(update.releaseNotesList) && update.releaseNotesList.length > 0
+          ? update.releaseNotesList
+          : update.releaseNotes
+            ? [update.releaseNotes]
+            : [{
+                version: update.latestVersion,
+                title: `FlowDL v${update.latestVersion}`,
+                subtitle: 'Une nouvelle version est disponible.',
+                highlights: [],
+                improvements: [],
+                fixes: [],
+              }];
+        showReleaseNotesModal(list, 'update', update);
       } else {
         customAlert('Mise à jour', `FlowDL est à jour (v${currentVer}).`);
       }

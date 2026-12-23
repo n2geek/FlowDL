@@ -1,21 +1,124 @@
 {
   "name": "flowdl",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "description": "Téléchargeur vidéo, audio et miniature pour macOS et Windows.",
   "license": "MIT",
   "releaseNotes": {
-    "title": "Correction de bugs mineurs",
-    "subtitle": "Ajustements visuels et icônes sur macOS.",
+    "version": "2.2.0",
+    "title": "File intelligente et reprise",
+    "subtitle": "Lancement instantané, gestion de la file, reprise après erreur et session navigateur.",
     "date": "2026-12-23",
-    "heroImage": "",
-    "highlights": [],
+    "heroImage": "assets/release/v2.2-queue.png",
+    "highlights": [
+      {
+        "tag": "Nouveau",
+        "tagType": "new",
+        "icon": "sparkles",
+        "title": "Affichage instantané et progression fluide",
+        "description": "Chaque tâche apparaît dès le clic avec un aperçu animé et son étape en direct (titre, pochette, téléchargement, conversion).",
+        "image": ""
+      },
+      {
+        "tag": "File",
+        "tagType": "improved",
+        "icon": "list",
+        "title": "File intelligente et reprise",
+        "description": "Limite de téléchargements simultanés, bouton Réessayer pour reprendre après une coupure et nettoyage des tâches terminées.",
+        "image": ""
+      },
+      {
+        "tag": "Accès",
+        "tagType": "new",
+        "icon": "user",
+        "title": "Session navigateur en un choix",
+        "description": "Sélectionnez votre navigateur dans Paramètres pour récupérer les contenus soumis à une limite d'âge ou réservés aux membres.",
+        "image": "assets/release/v2.2-settings.png"
+      }
+    ],
     "improvements": [
-      "Icône du Dock harmonisée au format macOS.",
-      "Icône de la barre des menus redimensionnée."
+      "Historique complet des versions et cumul des nouveautés manquées au lancement.",
+      "Animation d'ouverture et transitions fluides entre les onglets.",
+      "Thèmes saisonniers légers pour Noël (jusqu'au 25 décembre) et le Nouvel An (31 décembre et 1er janvier).",
+      "Messages d'erreur précis selon la cause avec action rapide."
     ],
     "fixes": [
-      "Alignement vertical des boutons de fenêtre sur macOS.",
-      "Décalage immédiat du logo en quittant le mode plein écran."
+      "Téléchargements SoundCloud plus fiables avec nouvelles tentatives automatiques.",
+      "Alignement et curseur de la barre de titre corrigés sur Windows.",
+      "Capture d'installation macOS mise à jour avec la nouvelle icône."
     ]
-  }
+  },
+  "releaseHistory": [
+    {
+      "version": "2.1.1",
+      "title": "Correction de bugs mineurs",
+      "subtitle": "Ajustements visuels et icônes sur macOS.",
+      "date": "2026-12-23",
+      "heroImage": "",
+      "highlights": [],
+      "improvements": [
+        "Icône du Dock harmonisée au format macOS.",
+        "Icône de la barre des menus redimensionnée."
+      ],
+      "fixes": [
+        "Alignement vertical des boutons de fenêtre sur macOS.",
+        "Décalage immédiat du logo en quittant le mode plein écran."
+      ]
+    },
+    {
+      "version": "2.1.0",
+      "title": "Nouveau design plus sobre",
+      "subtitle": "Interface repensée, navigation centrée et mode discret sur macOS.",
+      "date": "2026-12-23",
+      "heroImage": "assets/release/v2.1-app.png",
+      "highlights": [
+        {
+          "tag": "Design",
+          "tagType": "new",
+          "icon": "sparkles",
+          "title": "Interface épurée",
+          "description": "Police Poppins, navigation centrée et boutons macOS alignés.",
+          "image": ""
+        },
+        {
+          "tag": "macOS",
+          "tagType": "improved",
+          "icon": "eye-off",
+          "title": "Masquer du Dock",
+          "description": "FlowDL reste ouvert dans la barre des menus sans apparaître dans le Dock.",
+          "image": "assets/release/v2.1-settings.png"
+        }
+      ],
+      "improvements": [
+        "Marge gauche retirée automatiquement en plein écran sur macOS.",
+        "Textes raccourcis et écrans plus lisibles."
+      ],
+      "fixes": [
+        "Positionnement des boutons de fenêtre sur macOS."
+      ]
+    },
+    {
+      "version": "2.0.0",
+      "title": "FlowDL sur macOS",
+      "subtitle": "Nouvelle base plus rapide et arrivée officielle sur Mac.",
+      "date": "2026-12-22",
+      "heroImage": "",
+      "highlights": [
+        {
+          "tag": "Nouveau",
+          "tagType": "new",
+          "icon": "sparkles",
+          "title": "Disponible sur macOS",
+          "description": "Versions dédiées pour Mac Apple Silicon (M1 à M4) et Mac Intel.",
+          "image": ""
+        }
+      ],
+      "improvements": [
+        "Reprise automatique de vos réglages et de votre historique.",
+        "Lancement plus léger et plus rapide."
+      ],
+      "fixes": [
+        "Sélection automatique de la bonne version lors des mises à jour."
+      ]
+    }
+  ]
 }

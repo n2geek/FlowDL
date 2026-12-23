@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <!-- Inline SVG icon sprite (zero external dependency) -->
+  <!-- Inline SVG icon sprite -->
   <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true">
     <defs>
       <symbol id="i-video" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -61,9 +61,6 @@
       <symbol id="i-sparkles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/>
       </symbol>
-      <symbol id="i-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M17.9 17.9A10.1 10.1 0 0 1 12 20c-7 0-11-8-11-8a18.5 18.5 0 0 1 5.1-5.9"/><path d="M9.9 4.2A9.1 9.1 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.2 3.2"/><path d="m1 1 22 22"/>
-      </symbol>
       <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <path d="m10.3 3.9-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3.1l-8-14a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/>
       </symbol>
@@ -73,26 +70,54 @@
       <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>
       </symbol>
-      <symbol id="i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>
-      </symbol>
-      <symbol id="i-arrow-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M7 17 17 7"/><path d="M8 7h9v9"/>
-      </symbol>
-      <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-      </symbol>
-      <symbol id="i-wrench" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z"/>
-      </symbol>
       <symbol id="i-cloud-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 13v8"/><path d="m8 17 4 4 4-4"/><path d="M20 16.5A4.5 4.5 0 0 0 17.5 8h-1.8A7 7 0 1 0 4 14.9"/>
       </symbol>
-      <symbol id="i-stop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="6" y="6" width="12" height="12" rx="2"/>
+      <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+      </symbol>
+      <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/>
       </symbol>
     </defs>
   </svg>
+
+  <!-- MOTION DESIGN STARTUP SPLASH -->
+  <div id="splash-screen" class="splash-screen" aria-hidden="true">
+    <div class="splash-streak"></div>
+    <div class="splash-stage">
+      <svg class="splash-mark" viewBox="0 0 96 96" fill="none">
+        <defs>
+          <linearGradient id="splashGrad" x1="0" y1="0" x2="96" y2="96" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#0f74ff"/>
+            <stop offset="52%" stop-color="#3b5bfa"/>
+            <stop offset="100%" stop-color="#8a33fa"/>
+          </linearGradient>
+          <clipPath id="splashSquircleClip">
+            <rect x="8" y="8" width="80" height="80" rx="22"/>
+          </clipPath>
+        </defs>
+        <!-- Concentric kinetic guide ring -->
+        <circle class="splash-ring" cx="48" cy="48" r="46" stroke="url(#splashGrad)" stroke-width="1" stroke-opacity="0.35"/>
+        <!-- Drawn perimeter stroke -->
+        <rect class="splash-outline" x="8" y="8" width="80" height="80" rx="22" stroke="url(#splashGrad)" stroke-width="2.5"/>
+        <!-- Diagonal fill reveal -->
+        <g clip-path="url(#splashSquircleClip)">
+          <rect class="splash-fill" x="8" y="8" width="80" height="80" fill="url(#splashGrad)"/>
+          <path class="splash-sheen" d="M-24 104 L40 -16 L60 -16 L-4 104 Z" fill="rgba(255,255,255,0.28)"/>
+        </g>
+        <!-- Play glyph spring pop -->
+        <path class="splash-play" d="M39 32.5 C39 30.2 41.5 28.8 43.5 30 L64 44.5 C65.9 45.8 65.9 48.7 64 50 L43.5 64.5 C41.5 65.7 39 64.3 39 62 Z" fill="#ffffff"/>
+      </svg>
+      <div class="splash-word-wrap">
+        <span class="splash-word">FlowDL</span>
+        <span class="splash-underline"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIGHTWEIGHT SEASONAL CANVAS -->
+  <canvas id="seasonal-canvas" class="seasonal-canvas" aria-hidden="true"></canvas>
 
   <!-- TITLEBAR (3-column grid keeps navigation strictly centered on macOS and Windows) -->
   <header class="titlebar" data-tauri-drag-region>
@@ -102,6 +127,7 @@
     </div>
 
     <nav class="main-tabs-nav" aria-label="Navigation">
+      <span class="nav-indicator" id="nav-indicator" aria-hidden="true"></span>
       <button class="nav-tab active" data-tab="tab-video" type="button">
         <svg class="icon"><use href="#i-video"/></svg>
         <span>Vidéos</span>
@@ -137,9 +163,29 @@
         </button>
       </div>
     </div>
+
+    <!-- Subtle Christmas snow mounds resting on the titlebar divider -->
+    <svg class="snow-drifts snow-titlebar" viewBox="0 0 1200 18" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="snowGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f8fafc" stop-opacity="0.92"/>
+          <stop offset="100%" stop-color="#dbeafe" stop-opacity="0.38"/>
+        </linearGradient>
+      </defs>
+      <!-- Left subtle mound -->
+      <path d="M96 18 C108 11, 126 7, 146 9 C164 11, 174 14, 192 18 Z" fill="url(#snowGrad)"/>
+      <path d="M126 18 C134 13, 146 10, 158 12 C168 13, 175 16, 182 18 Z" fill="rgba(255, 255, 255, 0.55)"/>
+      <!-- Far-right subtle double mound -->
+      <path d="M998 18 C1018 10, 1044 6, 1068 10 C1084 12, 1096 8, 1118 11 C1132 13, 1142 15, 1154 18 Z" fill="url(#snowGrad)"/>
+      <path d="M1032 18 C1046 12, 1064 11, 1082 18 Z" fill="rgba(255, 255, 255, 0.5)"/>
+      <!-- Delicate middle-left drift -->
+      <path d="M312 18 C326 14, 342 13, 358 18 Z" fill="url(#snowGrad)" opacity="0.72"/>
+    </svg>
+    <!-- Subtle New Year champagne hairline accent -->
+    <div class="newyear-trim" aria-hidden="true"></div>
   </header>
 
-  <div class="app-container">
+  <div class="app-container" id="app-shell">
 
     <!-- INITIAL SETUP OVERLAY -->
     <div id="init-overlay" class="overlay hidden">
@@ -161,7 +207,7 @@
       <section id="tab-video" class="tab-panel active">
         <div class="split-layout">
           <aside class="control-pane">
-            <div class="pane-head">
+            <div class="pane-head stagger-item">
               <h2>Vidéo</h2>
               <button class="icon-btn btn-info-platforms" title="Sites compatibles" aria-label="Sites compatibles" type="button">
                 <svg class="icon"><use href="#i-info"/></svg>
@@ -169,7 +215,7 @@
             </div>
 
             <div class="form-stack">
-              <div class="field">
+              <div class="field stagger-item">
                 <label for="video-url">Lien</label>
                 <div class="field-row">
                   <input type="text" id="video-url" placeholder="Coller un lien vidéo..." autocomplete="off">
@@ -180,7 +226,7 @@
                 <div id="video-platform-badge" class="platform-badge hidden"></div>
               </div>
 
-              <div class="field-pair">
+              <div class="field-pair stagger-item">
                 <div class="field">
                   <label for="video-format">Format</label>
                   <div class="select-wrap">
@@ -208,7 +254,7 @@
                 </div>
               </div>
 
-              <div class="field">
+              <div class="field stagger-item">
                 <label for="video-dir">Dossier</label>
                 <div class="field-row">
                   <input type="text" id="video-dir" class="dir-input" readonly>
@@ -217,15 +263,19 @@
               </div>
             </div>
 
-            <button id="btn-download-video" class="btn btn-primary btn-block" type="button">
+            <button id="btn-download-video" class="btn btn-primary btn-block snow-btn stagger-item" type="button">
               <svg class="icon"><use href="#i-download"/></svg>
               <span>Télécharger</span>
             </button>
           </aside>
 
-          <div class="queue-pane">
+          <div class="queue-pane stagger-item">
             <div class="queue-head">
-              <h3>File d'attente</h3>
+              <div class="queue-head-title">
+                <h3>File d'attente</h3>
+                <span id="video-queue-summary" class="queue-summary hidden"></span>
+              </div>
+              <button id="btn-clear-video-queue" class="btn-clear-done hidden" type="button">Effacer terminés</button>
             </div>
             <div id="video-queue-list" class="queue-list">
               <div class="empty-state">
@@ -241,7 +291,7 @@
       <section id="tab-audio" class="tab-panel">
         <div class="split-layout">
           <aside class="control-pane">
-            <div class="pane-head">
+            <div class="pane-head stagger-item">
               <h2>Audio</h2>
               <button class="icon-btn btn-info-platforms" title="Sites compatibles" aria-label="Sites compatibles" type="button">
                 <svg class="icon"><use href="#i-info"/></svg>
@@ -249,7 +299,7 @@
             </div>
 
             <div class="form-stack">
-              <div class="field">
+              <div class="field stagger-item">
                 <label for="audio-url">Lien</label>
                 <div class="field-row">
                   <input type="text" id="audio-url" placeholder="Coller un lien audio ou vidéo..." autocomplete="off">
@@ -260,7 +310,7 @@
                 <div id="audio-platform-badge" class="platform-badge hidden"></div>
               </div>
 
-              <div class="field-pair">
+              <div class="field-pair stagger-item">
                 <div class="field">
                   <label for="audio-format">Format</label>
                   <div class="select-wrap">
@@ -288,7 +338,7 @@
                 </div>
               </div>
 
-              <div class="check-list">
+              <div class="check-list stagger-item">
                 <label class="checkbox-row">
                   <input type="checkbox" id="check-embed-metadata" checked>
                   <span class="checkmark"><svg><use href="#i-check"/></svg></span>
@@ -301,7 +351,7 @@
                 </label>
               </div>
 
-              <div class="field">
+              <div class="field stagger-item">
                 <label for="audio-dir">Dossier</label>
                 <div class="field-row">
                   <input type="text" id="audio-dir" class="dir-input" readonly>
@@ -310,15 +360,19 @@
               </div>
             </div>
 
-            <button id="btn-download-audio" class="btn btn-primary btn-block" type="button">
+            <button id="btn-download-audio" class="btn btn-primary btn-block snow-btn stagger-item" type="button">
               <svg class="icon"><use href="#i-download"/></svg>
               <span>Télécharger</span>
             </button>
           </aside>
 
-          <div class="queue-pane">
+          <div class="queue-pane stagger-item">
             <div class="queue-head">
-              <h3>File d'attente</h3>
+              <div class="queue-head-title">
+                <h3>File d'attente</h3>
+                <span id="audio-queue-summary" class="queue-summary hidden"></span>
+              </div>
+              <button id="btn-clear-audio-queue" class="btn-clear-done hidden" type="button">Effacer terminés</button>
             </div>
             <div id="audio-queue-list" class="queue-list">
               <div class="empty-state">
@@ -334,7 +388,7 @@
       <section id="tab-thumbnail" class="tab-panel">
         <div class="split-layout">
           <aside class="control-pane">
-            <div class="pane-head">
+            <div class="pane-head stagger-item">
               <h2>Miniature</h2>
               <button class="icon-btn btn-info-platforms" title="Sites compatibles" aria-label="Sites compatibles" type="button">
                 <svg class="icon"><use href="#i-info"/></svg>
@@ -342,7 +396,7 @@
             </div>
 
             <div class="form-stack">
-              <div class="field">
+              <div class="field stagger-item">
                 <label for="thumb-url">Lien</label>
                 <div class="field-row">
                   <input type="text" id="thumb-url" placeholder="Coller un lien vidéo ou piste..." autocomplete="off">
@@ -353,7 +407,7 @@
                 <div id="thumb-platform-badge" class="platform-badge hidden"></div>
               </div>
 
-              <div class="field">
+              <div class="field stagger-item">
                 <label for="thumb-format">Format</label>
                 <div class="select-wrap">
                   <select id="thumb-format">
@@ -365,7 +419,7 @@
                 </div>
               </div>
 
-              <div class="field">
+              <div class="field stagger-item">
                 <label for="thumb-dir">Dossier</label>
                 <div class="field-row">
                   <input type="text" id="thumb-dir" class="dir-input" readonly>
@@ -379,15 +433,19 @@
               </div>
             </div>
 
-            <button id="btn-download-thumb" class="btn btn-primary btn-block" type="button">
+            <button id="btn-download-thumb" class="btn btn-primary btn-block snow-btn stagger-item" type="button">
               <svg class="icon"><use href="#i-download"/></svg>
               <span>Télécharger</span>
             </button>
           </aside>
 
-          <div class="queue-pane">
+          <div class="queue-pane stagger-item">
             <div class="queue-head">
-              <h3>File d'attente</h3>
+              <div class="queue-head-title">
+                <h3>File d'attente</h3>
+                <span id="thumb-queue-summary" class="queue-summary hidden"></span>
+              </div>
+              <button id="btn-clear-thumb-queue" class="btn-clear-done hidden" type="button">Effacer terminés</button>
             </div>
             <div id="thumb-queue-list" class="queue-list">
               <div class="empty-state">
@@ -402,7 +460,7 @@
       <!-- HISTORIQUE -->
       <section id="tab-history" class="tab-panel">
         <div class="history-pane">
-          <div class="history-toolbar">
+          <div class="history-toolbar stagger-item">
             <div class="search-field">
               <svg class="icon"><use href="#i-search"/></svg>
               <input type="text" id="history-search-input" placeholder="Rechercher..." autocomplete="off">
@@ -416,7 +474,7 @@
             </div>
           </div>
 
-          <div id="history-list" class="history-list">
+          <div id="history-list" class="history-list stagger-item">
             <div class="empty-state">
               <svg class="empty-icon"><use href="#i-history"/></svg>
               <p>Historique vide</p>
@@ -430,7 +488,7 @@
         <div class="settings-scroll">
           <div class="settings-inner">
 
-            <div class="settings-group">
+            <div class="settings-group stagger-item">
               <h3>Fichiers</h3>
               <div class="setting-row">
                 <div class="setting-copy">
@@ -455,7 +513,7 @@
               </div>
             </div>
 
-            <div class="settings-group">
+            <div class="settings-group stagger-item">
               <h3>Audio</h3>
               <div class="setting-row">
                 <div class="setting-copy">
@@ -480,7 +538,44 @@
               </div>
             </div>
 
-            <div class="settings-group">
+            <div class="settings-group stagger-item">
+              <h3>Téléchargements</h3>
+              <div class="setting-row">
+                <div class="setting-copy">
+                  <strong>Téléchargements simultanés</strong>
+                  <span>Limite de tâches actives en même temps dans la file.</span>
+                </div>
+                <div class="setting-select-ctrl">
+                  <div class="select-wrap">
+                    <select id="setting-max-concurrent">
+                      <option value="1">1 à la fois</option>
+                      <option value="2" selected>2 (recommandé)</option>
+                      <option value="3">3 en parallèle</option>
+                      <option value="4">4 en parallèle</option>
+                      <option value="5">5 en parallèle</option>
+                    </select>
+                    <svg class="select-arrow"><use href="#i-chevron-down"/></svg>
+                  </div>
+                </div>
+              </div>
+
+              <div class="setting-row" id="setting-cookies-row">
+                <div class="setting-copy">
+                  <strong>Session navigateur</strong>
+                  <span id="setting-cookies-hint">Utile pour les contenus soumis à une limite d'âge ou réservés aux membres.</span>
+                </div>
+                <div class="setting-select-ctrl">
+                  <div class="select-wrap">
+                    <select id="setting-cookies-browser">
+                      <option value="none">Désactivé</option>
+                    </select>
+                    <svg class="select-arrow"><use href="#i-chevron-down"/></svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-group stagger-item">
               <h3>Arrière-plan</h3>
               <div class="setting-row">
                 <div class="setting-copy">
@@ -528,7 +623,7 @@
               </div>
             </div>
 
-            <div class="settings-group">
+            <div class="settings-group stagger-item">
               <h3>Données</h3>
               <div class="setting-row">
                 <div class="setting-copy">
@@ -542,20 +637,20 @@
               </div>
             </div>
 
-            <div class="settings-group">
+            <div class="settings-group stagger-item">
               <h3>Application</h3>
               <div class="setting-row">
                 <div class="setting-copy">
                   <strong>Version</strong>
-                  <span>FlowDL <span id="settings-app-version">2.1.0</span></span>
+                  <span>FlowDL <span id="settings-app-version">2.2.0</span></span>
                 </div>
-                <span class="version-pill" id="settings-version-badge">v2.1.0</span>
+                <span class="version-pill" id="settings-version-badge">v2.2.0</span>
               </div>
 
               <div class="setting-row">
                 <div class="setting-copy">
                   <strong>Nouveautés</strong>
-                  <span>Afficher les changements de cette version.</span>
+                  <span>Consulter l'historique des versions.</span>
                 </div>
                 <button id="btn-open-whats-new" class="btn btn-subtle" type="button">
                   <svg class="icon"><use href="#i-sparkles"/></svg>
@@ -641,40 +736,20 @@
       </div>
     </div>
 
-    <!-- RELEASE NOTES / APP UPDATE MODAL -->
+    <!-- SEGMENTED RELEASE NOTES / VERSION HISTORY MODAL -->
     <div id="release-notes-modal" class="modal-overlay hidden">
       <div class="modal modal-rn">
         <div class="rn-head">
           <div class="rn-meta">
-            <span class="rn-mode" id="rn-mode-badge">Nouveautés</span>
-            <span class="version-pill" id="rn-version-chip">v2.1.0</span>
-            <span class="rn-date" id="rn-date"></span>
+            <span class="rn-mode" id="rn-mode-badge">Historique des versions</span>
+            <span class="version-pill" id="rn-count-chip">v2.2.0</span>
           </div>
           <button id="btn-rn-close" class="icon-btn" title="Fermer" aria-label="Fermer" type="button">
             <svg class="icon"><use href="#i-x"/></svg>
           </button>
         </div>
 
-        <div class="rn-body">
-          <div id="rn-hero-wrap" class="rn-hero hidden">
-            <img id="rn-hero-img" src="" alt="Aperçu FlowDL">
-          </div>
-
-          <h2 id="rn-title" class="rn-title">Nouveautés</h2>
-          <p id="rn-subtitle" class="rn-subtitle"></p>
-
-          <div id="rn-highlights" class="rn-highlights"></div>
-
-          <div id="rn-improvements-block" class="rn-list hidden">
-            <h4>Améliorations</h4>
-            <ul id="rn-improvements-list"></ul>
-          </div>
-
-          <div id="rn-fixes-block" class="rn-list hidden">
-            <h4>Corrections</h4>
-            <ul id="rn-fixes-list"></ul>
-          </div>
-        </div>
+        <div class="rn-body" id="rn-list-container"></div>
 
         <div class="rn-foot">
           <button id="btn-rn-secondary" class="btn btn-subtle hidden" type="button">Plus tard</button>
@@ -808,6 +883,7 @@
   </div>
 
   <script src="api-bridge.js"></script>
+  <script src="seasonal.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

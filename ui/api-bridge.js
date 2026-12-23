@@ -70,6 +70,7 @@
 
     getMetadata: (url) => invoke('get_metadata', { url }),
     getPlaylistInfo: (url) => invoke('get_playlist_info', { url }),
+    getInstalledBrowsers: () => invoke('get_installed_browsers'),
     startDownload: (args) => invoke('start_download', { args }),
     cancelDownload: (taskId) => invoke('cancel_download', { taskId }),
 
@@ -98,6 +99,8 @@
     getAppVersion: () => invoke('get_app_version'),
     getPlatformLabel: () => invoke('get_platform_label'),
     getReleaseNotes: () => invoke('get_release_notes'),
+    getReleaseHistory: () => invoke('get_release_history'),
+    getReleaseNotesSince: (lastSeen) => invoke('get_release_notes_since', { lastSeen: lastSeen || null }),
     markReleaseNotesSeen: (version) => invoke('mark_release_notes_seen', { version }),
     checkAppUpdate: () => invoke('check_app_update'),
     downloadAppUpdate: (args) =>

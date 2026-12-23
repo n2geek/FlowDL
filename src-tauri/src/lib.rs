@@ -347,6 +347,16 @@ fn get_release_notes() -> ReleaseNotes {
 }
 
 #[tauri::command]
+fn get_release_history() -> Vec<ReleaseNotes> {
+    release_notes::embedded_release_history()
+}
+
+#[tauri::command]
+fn get_release_notes_since(last_seen: Option<String>) -> Vec<ReleaseNotes> {
+    release_notes::embedded_release_notes_since(last_seen.as_deref())
+}
+
+#[tauri::command]
 fn mark_release_notes_seen(version: String) -> GenericResult {
     let mut s = storage::load_settings();
     s.last_seen_version = Some(version);
@@ -528,13 +538,48 @@ async fn update_ytdlp(app: AppHandle) -> GenericResult {
 }
 
 #[tauri::command]
+fn get_installed_browsers() -> Vec<serde_json::Value> {
+    let mut browsers = vec![serde_json::json!({ "id": "none", "label": "Désactivé", "detected": true })];
+    #[cfg(target_os = "macos")]
+    let candidates: &[(&str, &str, &str)] = &[
+        ("safari", "Safari", "/Applications/Safari.app"),
+        ("chrome", "Google Chrome", "/Applications/Google Chrome.app"),
+        ("firefox", "Firefox", "/Applications/Firefox.app"),
+        ("brave", "Brave", "/Applications/Brave Browser.app"),
+        ("edge", "Microsoft Edge", "/Applications/Microsoft Edge.app"),
+        ("opera", "Opera", "/Applications/Opera.app"),
+    ];
+    #[cfg(target_os = "windows")]
+    let candidates: &[(&str, &str, &str)] = &[
+        ("chrome", "Google Chrome", r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
+        ("edge", "Microsoft Edge", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
+        ("firefox", "Firefox", r"C:\Program Files\Mozilla Firefox\firefox.exe"),
+        ("brave", "Brave", r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe"),
+        ("opera", "Opera", r"C:\Program Files\Opera\opera.exe"),
+    ];
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let candidates: &[(&str, &str, &str)] = &[
+        ("chrome", "Google Chrome", ""),
+        ("firefox", "Firefox", ""),
+    ];
+
+    for (id, label, app_path) in candidates {
+        let detected = !app_path.is_empty() && Path::new(app_path).exists();
+        browsers.push(serde_json::json!({ "id": id, "label": label, "detected": detected }));
+    }
+    browsers
+}
+
+#[tauri::command]
 async fn get_metadata(url: String) -> serde_json::Value {
-    downloader::get_metadata(&url).await
+    let cookies = storage::load_settings().cookies_browser;
+    downloader::get_metadata(&url, &cookies).await
 }
 
 #[tauri::command]
 async fn get_playlist_info(url: String) -> serde_json::Value {
-    downloader::get_playlist_info(&url).await
+    let cookies = storage::load_settings().cookies_browser;
+    downloader::get_playlist_info(&url, &cookies).await
 }
 
 #[tauri::command]
@@ -732,6 +777,8 @@ pub fn run() {
             get_platform_label,
             get_app_version,
             get_release_notes,
+            get_release_history,
+            get_release_notes_since,
             mark_release_notes_seen,
             get_settings,
             save_settings,
@@ -753,6 +800,7 @@ pub fn run() {
             update_ytdlp,
             get_metadata,
             get_playlist_info,
+            get_installed_browsers,
             start_download,
             cancel_download,
             check_app_update,

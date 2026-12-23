@@ -194,8 +194,116 @@ function setupScrollReveal() {
   });
 }
 
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function formatFrDate(iso) {
+  if (!iso) return '';
+  const d = new Date(`${iso}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  try {
+    return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  } catch (_) {
+    return iso;
+  }
+}
+
+function renderReleaseEntry(entry, idx) {
+  const details = document.createElement('details');
+  details.className = `cl-card${idx === 0 ? ' is-latest' : ''}`;
+  if (idx === 0) details.open = true;
+
+  const ver = escapeHtml(entry.version || '');
+  const dateStr = formatFrDate(entry.date);
+  const title = escapeHtml(entry.title || `FlowDL v${ver}`);
+  const subtitle = entry.subtitle ? `<p>${escapeHtml(entry.subtitle)}</p>` : '';
+  const latestBadge = idx === 0 ? '<span class="cl-latest-badge">Dernière version</span>' : '';
+
+  const heroHtml = entry.heroImage
+    ? `<div class="cl-hero"><img src="${escapeHtml(entry.heroImage)}" alt="${title}" loading="${idx === 0 ? 'eager' : 'lazy'}" onerror="this.parentElement.remove()" /></div>`
+    : '';
+
+  const highlights = Array.isArray(entry.highlights) ? entry.highlights : [];
+  const highlightsHtml = highlights.length
+    ? `<div class="cl-highlights">${highlights
+        .map((h) => {
+          const tagCls = ['new', 'improved', 'fix'].includes(h.tagType) ? h.tagType : 'new';
+          const imgHtml = h.image
+            ? `<img class="cl-highlight-img" src="${escapeHtml(h.image)}" alt="${escapeHtml(h.title || '')}" loading="lazy" onerror="this.remove()" />`
+            : '';
+          return `
+            <div class="cl-highlight">
+              <div class="cl-highlight-head">
+                ${h.tag ? `<span class="cl-tag ${tagCls}">${escapeHtml(h.tag)}</span>` : ''}
+                <h4>${escapeHtml(h.title || '')}</h4>
+              </div>
+              ${h.description ? `<p>${escapeHtml(h.description)}</p>` : ''}
+              ${imgHtml}
+            </div>
+          `;
+        })
+        .join('')}</div>`
+    : '';
+
+  const imps = Array.isArray(entry.improvements) ? entry.improvements : [];
+  const fixes = Array.isArray(entry.fixes) ? entry.fixes : [];
+  let listsHtml = '';
+  if (imps.length || fixes.length) {
+    const colCls = imps.length && fixes.length ? 'cl-columns' : 'cl-columns single-col';
+    const impCol = imps.length
+      ? `<div class="cl-list"><h4>Améliorations</h4><ul>${imps.map((i) => `<li>${escapeHtml(i)}</li>`).join('')}</ul></div>`
+      : '';
+    const fixCol = fixes.length
+      ? `<div class="cl-list"><h4>Corrections</h4><ul>${fixes.map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul></div>`
+      : '';
+    listsHtml = `<div class="${colCls}">${impCol}${fixCol}</div>`;
+  }
+
+  details.innerHTML = `
+    <summary class="cl-summary">
+      <div class="cl-summary-left">
+        <div class="cl-meta">
+          <span class="version-pill">v${ver}</span>
+          ${dateStr ? `<span class="cl-date">${escapeHtml(dateStr)}</span>` : ''}
+          ${latestBadge}
+        </div>
+        <h3>${title}</h3>
+        ${subtitle}
+      </div>
+      <span class="cl-chevron" aria-hidden="true"></span>
+    </summary>
+    <div class="cl-body">
+      ${heroHtml}
+      ${highlightsHtml}
+      ${listsHtml}
+    </div>
+  `;
+  return details;
+}
+
+async function hydrateChangelog() {
+  const container = document.getElementById('changelog-list');
+  if (!container) return;
+  try {
+    const res = await fetch('releases.json', { cache: 'no-cache' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const list = await res.json();
+    if (!Array.isArray(list) || list.length === 0) return;
+    container.innerHTML = '';
+    list.forEach((entry, idx) => container.appendChild(renderReleaseEntry(entry, idx)));
+  } catch (_) {
+    container.innerHTML = '<p class="changelog-loading">Consultez le détail de chaque version sur GitHub.</p>';
+  }
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   setupScrollReveal();
+  hydrateChangelog();
 
   const detectedKey = await detectPlatformKey();
   applySelectedPlatform(detectedKey);

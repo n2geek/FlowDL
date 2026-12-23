@@ -3,89 +3,56 @@ use crate::models::{AppUpdateCheckResult, GITHUB_REPO, ReleaseNotes};
 use crate::platform::{open_path, update_asset_matches};
 use crate::release_notes::fallback_from_markdown;
 use crate::sanitize::is_newer_version;
+use futures_util::future::join_all;
 use serde::Deserialize;
 use tauri::{AppHandle, Emitter};
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct GhRelease {
     tag_name: Option<String>,
     name: Option<String>,
     body: Option<String>,
     html_url: Option<String>,
+    published_at: Option<String>,
+    #[serde(default)]
+    draft: bool,
+    #[serde(default)]
+    prerelease: bool,
     #[serde(default)]
     assets: Vec<GhAsset>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct GhAsset {
     name: String,
     browser_download_url: String,
     size: Option<u64>,
 }
 
-pub async fn check_app_update(current_version: &str) -> AppUpdateCheckResult {
-    let client = http_client();
-    let latest_url = format!("https://api.github.com/repos/{GITHUB_REPO}/releases/latest");
-    let release: Option<GhRelease> = match client
-        .get(&latest_url)
-        .header("Accept", "application/vnd.github+json")
-        .send()
-        .await
-    {
-        Ok(res) if res.status().is_success() => res.json().await.ok(),
-        _ => match client
-            .get(format!("https://api.github.com/repos/{GITHUB_REPO}/releases"))
-            .header("Accept", "application/vnd.github+json")
-            .send()
-            .await
-        {
-            Ok(res) if res.status().is_success() => {
-                res.json::<Vec<GhRelease>>().await.ok().and_then(|v| v.into_iter().next())
-            }
-            _ => None,
-        },
-    };
+fn clean_version(rel: &GhRelease) -> String {
+    rel.tag_name
+        .clone()
+        .or_else(|| rel.name.clone())
+        .unwrap_or_default()
+        .trim()
+        .trim_start_matches(['v', 'V'])
+        .to_string()
+}
 
-    let Some(rel) = release else {
-        return AppUpdateCheckResult {
-            update_available: false,
-            latest_version: None,
-            download_url: None,
-            asset_name: None,
-            asset_size: None,
-            release_url: None,
-            release_notes: None,
-        };
-    };
-
-    let raw_tag = rel.tag_name.or(rel.name).unwrap_or_default();
-    let latest = raw_tag.trim().trim_start_matches(['v', 'V']).to_string();
-    if latest.is_empty() || !is_newer_version(current_version, &latest) {
-        return AppUpdateCheckResult {
-            update_available: false,
-            latest_version: None,
-            download_url: None,
-            asset_name: None,
-            asset_size: None,
-            release_url: None,
-            release_notes: None,
-        };
+fn empty_result() -> AppUpdateCheckResult {
+    AppUpdateCheckResult {
+        update_available: false,
+        latest_version: None,
+        download_url: None,
+        asset_name: None,
+        asset_size: None,
+        release_url: None,
+        release_notes: None,
+        release_notes_list: Vec::new(),
     }
+}
 
-    let Some(asset) = rel.assets.iter().find(|a| update_asset_matches(&a.name)) else {
-        return AppUpdateCheckResult {
-            update_available: false,
-            latest_version: None,
-            download_url: None,
-            asset_name: None,
-            asset_size: None,
-            release_url: None,
-            release_notes: None,
-        };
-    };
-
-    // Fetch rich structured `release-notes.json` (with remote images!) attached to the release.
-    let mut notes: Option<ReleaseNotes> = None;
+async fn fetch_release_note(client: &reqwest::Client, rel: &GhRelease, ver: &str) -> ReleaseNotes {
     if let Some(rn_asset) = rel
         .assets
         .iter()
@@ -95,14 +62,92 @@ pub async fn check_app_update(current_version: &str) -> AppUpdateCheckResult {
         && let Ok(mut parsed) = resp.json::<ReleaseNotes>().await
     {
         if parsed.version.is_empty() {
-            parsed.version = latest.clone();
+            parsed.version = ver.to_string();
         }
-        notes = Some(parsed);
+        if parsed.date.is_empty()
+            && let Some(ref pub_at) = rel.published_at
+        {
+            parsed.date = pub_at.chars().take(10).collect();
+        }
+        return parsed;
     }
 
-    let notes = notes.unwrap_or_else(|| {
-        fallback_from_markdown(&latest, rel.body.as_deref().unwrap_or_default())
+    let mut fallback = fallback_from_markdown(ver, rel.body.as_deref().unwrap_or_default());
+    if fallback.date.is_empty()
+        && let Some(ref pub_at) = rel.published_at
+    {
+        fallback.date = pub_at.chars().take(10).collect();
+    }
+    fallback
+}
+
+pub async fn check_app_update(current_version: &str) -> AppUpdateCheckResult {
+    let client = http_client();
+    let list_url = format!("https://api.github.com/repos/{GITHUB_REPO}/releases?per_page=25");
+    let releases: Vec<GhRelease> = match client
+        .get(&list_url)
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await
+    {
+        Ok(res) if res.status().is_success() => {
+            res.json::<Vec<GhRelease>>().await.unwrap_or_default()
+        }
+        _ => match client
+            .get(format!("https://api.github.com/repos/{GITHUB_REPO}/releases/latest"))
+            .header("Accept", "application/vnd.github+json")
+            .send()
+            .await
+        {
+            Ok(res) if res.status().is_success() => {
+                res.json::<GhRelease>().await.into_iter().collect()
+            }
+            _ => Vec::new(),
+        },
+    };
+
+    let mut newer: Vec<(String, GhRelease)> = releases
+        .into_iter()
+        .filter(|r| !r.draft && !r.prerelease)
+        .filter_map(|r| {
+            let ver = clean_version(&r);
+            (!ver.is_empty() && is_newer_version(current_version, &ver)).then_some((ver, r))
+        })
+        .collect();
+
+    if newer.is_empty() {
+        return empty_result();
+    }
+
+    // Sort newest first so release notes appear in descending order.
+    newer.sort_by(|a, b| {
+        if is_newer_version(&a.0, &b.0) {
+            std::cmp::Ordering::Greater
+        } else if is_newer_version(&b.0, &a.0) {
+            std::cmp::Ordering::Less
+        } else {
+            std::cmp::Ordering::Equal
+        }
     });
+
+    let Some((latest, latest_rel)) = newer.first().cloned() else {
+        return empty_result();
+    };
+    let Some(asset) = latest_rel
+        .assets
+        .iter()
+        .find(|a| update_asset_matches(&a.name))
+    else {
+        return empty_result();
+    };
+
+    // Fetch every skipped release's structured notes in parallel.
+    let futures = newer
+        .iter()
+        .take(15)
+        .map(|(ver, rel)| fetch_release_note(&client, rel, ver));
+    let notes_list: Vec<ReleaseNotes> = join_all(futures).await;
+    let first_note = notes_list.first().cloned();
 
     AppUpdateCheckResult {
         update_available: true,
@@ -110,8 +155,9 @@ pub async fn check_app_update(current_version: &str) -> AppUpdateCheckResult {
         download_url: Some(asset.browser_download_url.clone()),
         asset_name: Some(asset.name.clone()),
         asset_size: asset.size,
-        release_url: rel.html_url,
-        release_notes: Some(notes),
+        release_url: latest_rel.html_url,
+        release_notes: first_note,
+        release_notes_list: notes_list,
     }
 }
 

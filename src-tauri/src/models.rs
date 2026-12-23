@@ -29,6 +29,12 @@ pub struct AppSettings {
     pub default_audio_format: String,
     #[serde(default = "default_audio_quality")]
     pub default_audio_quality: String,
+    /// Maximum simultaneous downloads in the queue (1..=5).
+    #[serde(default = "default_max_concurrent")]
+    pub max_concurrent_downloads: u32,
+    /// Optional browser name used to read local session cookies ("none", "chrome", "safari", "firefox", "edge", "brave", "opera").
+    #[serde(default = "default_cookies_browser")]
+    pub cookies_browser: String,
     /// Tracks the last FlowDL version whose "Nouveautés" dialog the user dismissed.
     #[serde(default)]
     pub last_seen_version: Option<String>,
@@ -49,6 +55,12 @@ fn default_audio_format() -> String {
 fn default_audio_quality() -> String {
     "audio-high".to_string()
 }
+fn default_max_concurrent() -> u32 {
+    2
+}
+fn default_cookies_browser() -> String {
+    "none".to_string()
+}
 
 impl Default for AppSettings {
     fn default() -> Self {
@@ -67,6 +79,8 @@ impl Default for AppSettings {
             default_video_quality: default_video_quality(),
             default_audio_format: default_audio_format(),
             default_audio_quality: default_audio_quality(),
+            max_concurrent_downloads: default_max_concurrent(),
+            cookies_browser: default_cookies_browser(),
             last_seen_version: None,
         }
     }
@@ -154,6 +168,8 @@ pub struct AppUpdateCheckResult {
     pub release_url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub release_notes: Option<ReleaseNotes>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub release_notes_list: Vec<ReleaseNotes>,
 }
 
 #[derive(Debug, Clone, Serialize)]

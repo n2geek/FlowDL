@@ -30,13 +30,256 @@ static RE_META_QUOTED: LazyLock<Regex> = LazyLock::new(|| {
 });
 static RE_THUMB_CONVERT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"to "([^"]+)"|to (\S+)$"#).unwrap());
+static RE_DRM: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)(?:drm protected|is drm|cbc-encrypted|ctr-encrypted|widevine|fairplay|playready|encrypted-hls)",
+    )
+    .unwrap()
+});
+static RE_COOKIES_ERR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)(?:could not find .* cookies|cookies database|database is locked|failed to decrypt|operation not permitted.*cookies|permission denied.*cookies|keychain)",
+    )
+    .unwrap()
+});
+static RE_AGE_OR_LOGIN: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)(?:sign in to confirm your age|confirm your age|age[- ]restricted|sign in to confirm|login required|authentication required|requires authentication|subscribers only|go\+\s*only|only available to .*subscribers|members[- ]only|join this channel)",
+    )
+    .unwrap()
+});
+static RE_GEO_BLOCKED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)(?:not available in your country|unavailable in your country|geo[- ]?restricted|blocked it in your country|unavailable in your region|uploader has not made this video available in your country)",
+    )
+    .unwrap()
+});
 static RE_PRIVATE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)private|login|forbidden|403|401|unauthorized|secret|protected").unwrap()
+    Regex::new(
+        r"(?i)(?:this (?:video|track|playlist|set) is private|private (?:video|track|playlist|set)|video unavailable|has been removed|track not found|no longer available|does not exist)",
+    )
+    .unwrap()
+});
+static RE_NETWORK: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)(?:timed? ?out|connection reset|connection refused|network is unreachable|temporary failure in name resolution|could not resolve host|nodename nor servname|incomplete read|unexpected eof|eof occurred|broken pipe|http error 5\d\d|unable to download video data)",
+    )
+    .unwrap()
 });
 static RE_NEEDS_UPDATE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)signature|extractor|403|HTTP Error|Forbidden|youtube|out of date|update")
+    Regex::new(r"(?i)(?:signature|extractor|403|forbidden|out of date|update yt-dlp|unable to extract|nsig extraction failed)")
         .unwrap()
 });
+static RE_RETRYABLE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)(?:403|forbidden|timed? ?out|connection reset|incomplete read|eof|unable to download|http error 5\d\d|temporary|ssl|fragment|no such format)",
+    )
+    .unwrap()
+});
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DownloadErrorKind {
+    Drm,
+    CookiesError,
+    AgeOrLogin,
+    GeoBlocked,
+    Private,
+    Network,
+    NeedsUpdate,
+    Generic,
+}
+
+impl DownloadErrorKind {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Drm => "drm",
+            Self::CookiesError => "cookies_error",
+            Self::AgeOrLogin => "age_or_login",
+            Self::GeoBlocked => "geo_blocked",
+            Self::Private => "private",
+            Self::Network => "network",
+            Self::NeedsUpdate => "needs_update",
+            Self::Generic => "generic",
+        }
+    }
+}
+
+pub fn normalize_cookies_browser(raw: &str) -> Option<&'static str> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "chrome" => Some("chrome"),
+        "safari" => Some("safari"),
+        "firefox" => Some("firefox"),
+        "edge" => Some("edge"),
+        "brave" => Some("brave"),
+        "opera" => Some("opera"),
+        _ => None,
+    }
+}
+
+fn is_soundcloud_url(url: &str) -> bool {
+    let lower = url.to_ascii_lowercase();
+    lower.contains("soundcloud.com") || lower.contains("snd.sc")
+}
+
+fn classify_error(log: &str) -> DownloadErrorKind {
+    if RE_COOKIES_ERR.is_match(log) {
+        DownloadErrorKind::CookiesError
+    } else if RE_DRM.is_match(log) {
+        DownloadErrorKind::Drm
+    } else if RE_AGE_OR_LOGIN.is_match(log) {
+        DownloadErrorKind::AgeOrLogin
+    } else if RE_GEO_BLOCKED.is_match(log) {
+        DownloadErrorKind::GeoBlocked
+    } else if RE_PRIVATE.is_match(log) {
+        DownloadErrorKind::Private
+    } else if RE_NETWORK.is_match(log) {
+        DownloadErrorKind::Network
+    } else if RE_NEEDS_UPDATE.is_match(log) {
+        DownloadErrorKind::NeedsUpdate
+    } else {
+        DownloadErrorKind::Generic
+    }
+}
+
+fn should_retry_download(url: &str, log: &str) -> bool {
+    matches!(
+        classify_error(log),
+        DownloadErrorKind::Network | DownloadErrorKind::NeedsUpdate | DownloadErrorKind::Generic
+    ) && (is_soundcloud_url(url) || RE_RETRYABLE.is_match(log))
+}
+
+fn normalize_audio_quality(raw: Option<&str>) -> &'static str {
+    match raw.unwrap_or("audio-high") {
+        "audio-high" => "320K",
+        "audio-low" => "192K",
+        "audio-light" => "128K",
+        _ => "192K",
+    }
+}
+
+fn build_download_args(
+    args: &StartDownloadArgs,
+    settings: &AppSettings,
+    bin: &Path,
+    retry_attempt: bool,
+) -> Vec<String> {
+    let dest_template = Path::new(&args.dest_dir)
+        .join("%(title)s.%(ext)s")
+        .to_string_lossy()
+        .into_owned();
+    let conflict = args.conflict_action.as_deref().unwrap_or("replace");
+    let is_resume = retry_attempt || args.is_resume.unwrap_or(false);
+    let is_sc = is_soundcloud_url(&args.url);
+    let effective_mode = if is_sc && args.mode == "video" {
+        "audio"
+    } else {
+        args.mode.as_str()
+    };
+
+    let mut proc_args: Vec<String> = vec![
+        "--ffmpeg-location".into(),
+        bin.to_string_lossy().into_owned(),
+        "--newline".into(),
+        "--progress".into(),
+        "--continue".into(),
+        "--no-playlist".into(),
+        "--no-write-playlist-metafiles".into(),
+        "--retries".into(),
+        "5".into(),
+        "--fragment-retries".into(),
+        "5".into(),
+        "--extractor-retries".into(),
+        "3".into(),
+        "--retry-sleep".into(),
+        "linear=1::2".into(),
+        "--concurrent-fragments".into(),
+        "4".into(),
+    ];
+    if let Some(browser) = normalize_cookies_browser(&settings.cookies_browser) {
+        proc_args.extend(["--cookies-from-browser".into(), browser.into()]);
+    }
+    if retry_attempt {
+        proc_args.push("--force-ipv4".into());
+    }
+    // Never pass --force-overwrites during resume so yt-dlp keeps and continues .part files.
+    if !is_resume && (conflict == "replace" || conflict == "keep_both") {
+        proc_args.push("--force-overwrites".into());
+    }
+
+    match effective_mode {
+        "audio" => {
+            let fmt = if is_sc && args.mode == "video" {
+                "mp3".to_string()
+            } else {
+                args.format.as_deref().unwrap_or("mp3").to_ascii_lowercase()
+            };
+            let audio_sel = if is_sc {
+                if retry_attempt {
+                    "bestaudio[format_id!*=preview][protocol^=http]/bestaudio[format_id!*=preview]/bestaudio/best"
+                } else {
+                    "bestaudio[format_id!*=preview]/bestaudio/best"
+                }
+            } else {
+                "bestaudio/best"
+            };
+            proc_args.extend([
+                "-f".into(),
+                audio_sel.into(),
+                "-x".into(),
+                "--audio-format".into(),
+                fmt.clone(),
+            ]);
+            if fmt == "mp3" || fmt == "m4a" {
+                proc_args.extend([
+                    "--audio-quality".into(),
+                    normalize_audio_quality(args.quality.as_deref()).into(),
+                ]);
+            }
+            let thumb_ok = matches!(fmt.as_str(), "mp3" | "m4a" | "flac" | "opus" | "ogg");
+            let meta_ok = matches!(fmt.as_str(), "mp3" | "m4a" | "flac" | "opus" | "ogg" | "aac");
+            if args.embed_metadata.unwrap_or(true) && settings.auto_embed_metadata && meta_ok {
+                proc_args.push("--embed-metadata".into());
+            }
+            if args.embed_thumbnail.unwrap_or(true) && settings.auto_embed_thumbnail && thumb_ok {
+                proc_args.push("--embed-thumbnail".into());
+            }
+            proc_args.extend(["-o".into(), dest_template, args.url.clone()]);
+        }
+        "thumbnail" => {
+            let fmt = args.format.as_deref().unwrap_or("jpg");
+            proc_args.extend([
+                "--write-thumbnail".into(),
+                "--skip-download".into(),
+                "--convert-thumbnails".into(),
+                fmt.into(),
+                "-o".into(),
+                dest_template,
+                args.url.clone(),
+            ]);
+        }
+        _ => {
+            let fmt = args.format.as_deref().unwrap_or("mp4");
+            let sel = match args.quality.as_deref().unwrap_or("best") {
+                "video-4k" => "bv*[height<=2160]+ba/b[height<=2160]",
+                "video-1080p" => "bv*[height<=1080]+ba/b[height<=1080]",
+                "video-720p" => "bv*[height<=720]+ba/b[height<=720]",
+                "video-480p" => "bv*[height<=480]+ba/b[height<=480]",
+                _ => "bv+ba/b",
+            };
+            proc_args.extend([
+                "-f".into(),
+                sel.into(),
+                "--merge-output-format".into(),
+                fmt.into(),
+                "-o".into(),
+                dest_template,
+                args.url.clone(),
+            ]);
+        }
+    }
+
+    proc_args
+}
 
 #[derive(Default)]
 pub struct ProcessRegistry {
@@ -374,9 +617,15 @@ pub async fn update_ytdlp(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-pub async fn get_metadata(url: &str) -> Value {
+pub async fn get_metadata(url: &str, cookies_browser: &str) -> Value {
     let mut cmd = Command::new(ytdlp_path());
-    cmd.args(["--quiet", "--no-warnings", "--dump-json", "--no-playlist", url])
+    let mut args = vec!["--quiet", "--no-warnings", "--dump-json", "--no-playlist"];
+    if let Some(browser) = normalize_cookies_browser(cookies_browser) {
+        args.push("--cookies-from-browser");
+        args.push(browser);
+    }
+    args.push(url);
+    cmd.args(args)
         .env("PATH", child_path_env())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -387,19 +636,24 @@ pub async fn get_metadata(url: &str) -> Value {
         Err(e) => {
             return serde_json::json!({
                 "success": false,
-                "error": format!("Impossible de lancer yt-dlp: {e}")
+                "error": format!("Impossible de lancer l'outil : {e}")
             });
         }
     };
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
-        let msg = if RE_PRIVATE.is_match(&stderr) {
-            "Contenu ou lien privé / inaccessible".to_string()
-        } else {
-            stderr.trim().to_string()
+        let kind = classify_error(&stderr);
+        let msg = match kind {
+            DownloadErrorKind::CookiesError => "Lecture de la session navigateur impossible.".to_string(),
+            DownloadErrorKind::Drm => "Contenu protégé non téléchargeable.".to_string(),
+            DownloadErrorKind::AgeOrLogin => "Contenu soumis à une limite d'âge ou réservé aux membres.".to_string(),
+            DownloadErrorKind::GeoBlocked => "Contenu indisponible dans votre région.".to_string(),
+            DownloadErrorKind::Private => "Contenu ou lien privé.".to_string(),
+            DownloadErrorKind::Network => "Connexion interrompue.".to_string(),
+            _ => stderr.trim().to_string(),
         };
-        return serde_json::json!({ "success": false, "error": msg });
+        return serde_json::json!({ "success": false, "errorKind": kind.as_str(), "error": msg });
     }
 
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -445,6 +699,8 @@ pub async fn get_metadata(url: &str) -> Value {
 fn normalize_entry_url(raw_url: &str, parent_url: &str) -> String {
     if raw_url.starts_with("http://") || raw_url.starts_with("https://") {
         raw_url.to_string()
+    } else if raw_url.starts_with('/') && is_soundcloud_url(parent_url) {
+        format!("https://soundcloud.com{raw_url}")
     } else if parent_url.contains("youtube") || parent_url.contains("youtu.be") {
         format!("https://www.youtube.com/watch?v={raw_url}")
     } else {
@@ -452,9 +708,15 @@ fn normalize_entry_url(raw_url: &str, parent_url: &str) -> String {
     }
 }
 
-pub async fn get_playlist_info(url: &str) -> Value {
+pub async fn get_playlist_info(url: &str, cookies_browser: &str) -> Value {
     let mut cmd = Command::new(ytdlp_path());
-    cmd.args(["--quiet", "--no-warnings", "--flat-playlist", "--dump-json", url])
+    let mut args = vec!["--quiet", "--no-warnings", "--flat-playlist", "--dump-json"];
+    if let Some(browser) = normalize_cookies_browser(cookies_browser) {
+        args.push("--cookies-from-browser");
+        args.push(browser);
+    }
+    args.push(url);
+    cmd.args(args)
         .env("PATH", child_path_env())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -465,19 +727,24 @@ pub async fn get_playlist_info(url: &str) -> Value {
         Err(e) => {
             return serde_json::json!({
                 "success": false,
-                "error": format!("Impossible de lancer yt-dlp: {e}")
+                "error": format!("Impossible de lancer l'outil : {e}")
             });
         }
     };
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
-        let msg = if RE_PRIVATE.is_match(&stderr) {
-            "Lien ou playlist privée : Ce contenu n'est pas accessible publiquement sans autorisation.".to_string()
-        } else {
-            stderr.trim().to_string()
+        let kind = classify_error(&stderr);
+        let msg = match kind {
+            DownloadErrorKind::CookiesError => "Lecture de la session navigateur impossible.".to_string(),
+            DownloadErrorKind::Drm => "Contenu protégé non téléchargeable.".to_string(),
+            DownloadErrorKind::AgeOrLogin => "Contenu soumis à une limite d'âge ou réservé aux membres.".to_string(),
+            DownloadErrorKind::GeoBlocked => "Contenu indisponible dans votre région.".to_string(),
+            DownloadErrorKind::Private => "Lien ou playlist privée.".to_string(),
+            DownloadErrorKind::Network => "Connexion interrompue.".to_string(),
+            _ => stderr.trim().to_string(),
         };
-        return serde_json::json!({ "success": false, "error": msg });
+        return serde_json::json!({ "success": false, "errorKind": kind.as_str(), "error": msg });
     }
 
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -701,6 +968,7 @@ pub struct StartDownloadArgs {
     pub embed_thumbnail: Option<bool>,
     pub conflict_action: Option<String>,
     pub thumbnail_url: Option<String>,
+    pub is_resume: Option<bool>,
 }
 
 fn matches_mode_ext(mode: &str, fp: &str) -> bool {
@@ -781,6 +1049,191 @@ fn find_most_recent_matching(dir: &Path, mode: &str) -> Option<PathBuf> {
     best.map(|(_, p)| p)
 }
 
+async fn run_ytdlp_attempt(
+    app: &AppHandle,
+    args: &StartDownloadArgs,
+    settings: &AppSettings,
+    registry: &Arc<ProcessRegistry>,
+    retry_attempt: bool,
+) -> Result<(bool, bool, String, String), String> {
+    let bin = bin_dir();
+    let proc_args = build_download_args(args, settings, &bin, retry_attempt);
+    let effective_mode = if is_soundcloud_url(&args.url) && args.mode == "video" {
+        "audio".to_string()
+    } else {
+        args.mode.clone()
+    };
+
+    let mut cmd = Command::new(ytdlp_path());
+    cmd.args(&proc_args)
+        .env("PATH", child_path_env())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    configure_hidden_tokio_command(&mut cmd);
+
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("Impossible de démarrer le téléchargement : {e}"))?;
+
+    if let Some(pid) = child.id() {
+        registry.register(args.task_id.clone(), pid);
+    }
+
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+
+    let app_o = app.clone();
+    let tid_o = args.task_id.clone();
+    let mode_o = effective_mode;
+    let out_handle = tokio::spawn(async move {
+        let mut log = String::new();
+        let mut final_path = String::new();
+        if let Some(out) = stdout {
+            let mut lines = BufReader::new(out).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                let trimmed = line.trim().to_string();
+                if trimmed.is_empty() {
+                    continue;
+                }
+                log.push_str(&trimmed);
+                log.push('\n');
+                let _ = app_o.emit(
+                    "download-raw-log",
+                    serde_json::json!({ "taskId": tid_o, "log": trimmed }),
+                );
+                if let Some(caps) = RE_PROGRESS.captures(&trimmed) {
+                    let percent = caps
+                        .get(1)
+                        .and_then(|m| m.as_str().parse::<f64>().ok())
+                        .unwrap_or(0.0);
+                    let dl_label = match mode_o.as_str() {
+                        "audio" => "Téléchargement audio...",
+                        "thumbnail" => "Téléchargement de l'image...",
+                        _ => "Téléchargement vidéo...",
+                    };
+                    let _ = app_o.emit(
+                        "download-progress",
+                        serde_json::json!({
+                            "taskId": tid_o,
+                            "percent": percent,
+                            "size": caps.get(2).map(|m| m.as_str()),
+                            "speed": caps.get(3).map(|m| m.as_str()),
+                            "eta": caps.get(4).map(|m| m.as_str()),
+                            "stage": "downloading",
+                            "status": dl_label
+                        }),
+                    );
+                } else if trimmed.contains("Resuming download at byte") {
+                    let _ = app_o.emit(
+                        "download-progress",
+                        serde_json::json!({
+                            "taskId": tid_o,
+                            "stage": "resuming",
+                            "status": "Reprise du téléchargement..."
+                        }),
+                    );
+                } else if trimmed.contains("[Merger]") {
+                    let _ = app_o.emit(
+                        "download-progress",
+                        serde_json::json!({
+                            "taskId": tid_o,
+                            "percent": 94,
+                            "stage": "merging",
+                            "status": "Assemblage de la vidéo..."
+                        }),
+                    );
+                } else if trimmed.contains("[ExtractAudio]") {
+                    let _ = app_o.emit(
+                        "download-progress",
+                        serde_json::json!({
+                            "taskId": tid_o,
+                            "percent": 92,
+                            "stage": "converting",
+                            "status": "Conversion audio..."
+                        }),
+                    );
+                } else if trimmed.contains("[Metadata]") || trimmed.contains("Adding metadata to") {
+                    let _ = app_o.emit(
+                        "download-progress",
+                        serde_json::json!({
+                            "taskId": tid_o,
+                            "percent": 96,
+                            "stage": "metadata",
+                            "status": "Ajout des informations..."
+                        }),
+                    );
+                } else if trimmed.contains("[EmbedThumbnail]")
+                    || trimmed.contains("Embedding thumbnail in")
+                    || trimmed.contains("Adding thumbnail to")
+                {
+                    let _ = app_o.emit(
+                        "download-progress",
+                        serde_json::json!({
+                            "taskId": tid_o,
+                            "percent": 98,
+                            "stage": "thumbnail",
+                            "status": "Ajout de la pochette..."
+                        }),
+                    );
+                } else if trimmed.contains("[ThumbnailsConvertor]") {
+                    let _ = app_o.emit(
+                        "download-progress",
+                        serde_json::json!({
+                            "taskId": tid_o,
+                            "percent": 90,
+                            "stage": "thumbnail",
+                            "status": "Préparation de la miniature..."
+                        }),
+                    );
+                } else if trimmed.starts_with("[download] Destination:") {
+                    let _ = app_o.emit(
+                        "download-progress",
+                        serde_json::json!({
+                            "taskId": tid_o,
+                            "stage": "starting",
+                            "status": "Réception du flux..."
+                        }),
+                    );
+                }
+                if let Some(c) = extract_candidate_path(&trimmed, &mode_o) {
+                    final_path = c;
+                }
+            }
+        }
+        (log, final_path)
+    });
+
+    let app_e = app.clone();
+    let tid_e = args.task_id.clone();
+    let err_handle = tokio::spawn(async move {
+        let mut log = String::new();
+        if let Some(err) = stderr {
+            let mut lines = BufReader::new(err).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                let t = line.trim().to_string();
+                if !t.is_empty() {
+                    log.push_str(&t);
+                    log.push('\n');
+                    let _ = app_e.emit(
+                        "download-raw-log",
+                        serde_json::json!({ "taskId": tid_e, "log": t }),
+                    );
+                }
+            }
+        }
+        log
+    });
+
+    let status = child.wait().await;
+    registry.remove(&args.task_id);
+    let (out_log, final_path) = out_handle.await.unwrap_or_default();
+    let err_log = err_handle.await.unwrap_or_default();
+    let full_log = format!("{out_log}\n{err_log}");
+    let cancelled = registry.take_cancelled(&args.task_id);
+    let ok = status.map(|s| s.success()).unwrap_or(false);
+    Ok((ok, cancelled, clean_path_string(&final_path), full_log))
+}
+
 pub fn spawn_download(
     app: AppHandle,
     args: StartDownloadArgs,
@@ -788,214 +1241,78 @@ pub fn spawn_download(
     registry: Arc<ProcessRegistry>,
 ) {
     tokio::spawn(async move {
-        let bin = bin_dir();
-        let dest_template = Path::new(&args.dest_dir)
-            .join("%(title)s.%(ext)s")
-            .to_string_lossy()
-            .into_owned();
+        let effective_mode = if is_soundcloud_url(&args.url) && args.mode == "video" {
+            "audio"
+        } else {
+            args.mode.as_str()
+        };
         let conflict = args.conflict_action.as_deref().unwrap_or("replace");
 
-        let mut proc_args: Vec<String> = vec![
-            "--ffmpeg-location".into(),
-            bin.to_string_lossy().into_owned(),
-            "--newline".into(),
-            "--progress".into(),
-            "--no-playlist".into(),
-        ];
-        if conflict == "replace" || conflict == "keep_both" {
-            proc_args.push("--force-overwrites".into());
-        }
-
-        match args.mode.as_str() {
-            "audio" => {
-                let fmt = args.format.as_deref().unwrap_or("mp3").to_ascii_lowercase();
-                proc_args.extend(["-x".into(), "--audio-format".into(), fmt.clone()]);
-                if fmt == "mp3" || fmt == "m4a" {
-                    let q = match args.quality.as_deref().unwrap_or("audio-high") {
-                        "audio-high" => "320",
-                        "audio-low" => "192",
-                        "audio-light" => "128",
-                        _ => "192",
-                    };
-                    proc_args.extend(["--audio-quality".into(), q.into()]);
-                }
-                let thumb_ok = matches!(fmt.as_str(), "mp3" | "m4a" | "flac" | "opus" | "ogg");
-                let meta_ok = matches!(fmt.as_str(), "mp3" | "m4a" | "flac" | "opus" | "ogg" | "aac");
-                if args.embed_metadata.unwrap_or(true) && settings.auto_embed_metadata && meta_ok {
-                    proc_args.push("--embed-metadata".into());
-                }
-                if args.embed_thumbnail.unwrap_or(true) && settings.auto_embed_thumbnail && thumb_ok {
-                    proc_args.push("--embed-thumbnail".into());
-                }
-                proc_args.extend(["-o".into(), dest_template, args.url.clone()]);
-            }
-            "thumbnail" => {
-                let fmt = args.format.as_deref().unwrap_or("jpg");
-                proc_args.extend([
-                    "--write-thumbnail".into(),
-                    "--skip-download".into(),
-                    "--convert-thumbnails".into(),
-                    fmt.into(),
-                    "-o".into(),
-                    dest_template,
-                    args.url.clone(),
-                ]);
-            }
-            _ => {
-                let fmt = args.format.as_deref().unwrap_or("mp4");
-                let sel = match args.quality.as_deref().unwrap_or("best") {
-                    "video-4k" => "bv*[height<=2160]+ba/b[height<=2160]",
-                    "video-1080p" => "bv*[height<=1080]+ba/b[height<=1080]",
-                    "video-720p" => "bv*[height<=720]+ba/b[height<=720]",
-                    "video-480p" => "bv*[height<=480]+ba/b[height<=480]",
-                    _ => "bv+ba/b",
-                };
-                proc_args.extend([
-                    "-f".into(),
-                    sel.into(),
-                    "--merge-output-format".into(),
-                    fmt.into(),
-                    "-o".into(),
-                    dest_template,
-                    args.url.clone(),
-                ]);
-            }
-        }
-
-        let mut cmd = Command::new(ytdlp_path());
-        cmd.args(&proc_args)
-            .env("PATH", child_path_env())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        configure_hidden_tokio_command(&mut cmd);
-
-        let mut child = match cmd.spawn() {
-            Ok(c) => c,
-            Err(e) => {
-                let msg = format!("Impossible de démarrer yt-dlp: {e}");
-                crate::send_native_notification(&app, "FlowDL - Échec du téléchargement", &msg);
-                let _ = app.emit(
-                    "download-status",
-                    serde_json::json!({
-                        "taskId": args.task_id,
-                        "success": false,
-                        "error": msg,
-                        "status": "Échoué"
-                    }),
-                );
-                return;
-            }
-        };
-
-        if let Some(pid) = child.id() {
-            registry.register(args.task_id.clone(), pid);
-        }
-
-        let stdout = child.stdout.take();
-        let stderr = child.stderr.take();
-
-        let app_o = app.clone();
-        let tid_o = args.task_id.clone();
-        let mode_o = args.mode.clone();
-        let out_handle = tokio::spawn(async move {
-            let mut log = String::new();
-            let mut final_path = String::new();
-            if let Some(out) = stdout {
-                let mut lines = BufReader::new(out).lines();
-                while let Ok(Some(line)) = lines.next_line().await {
-                    let trimmed = line.trim().to_string();
-                    if trimmed.is_empty() {
-                        continue;
-                    }
-                    log.push_str(&trimmed);
-                    log.push('\n');
-                    let _ = app_o.emit(
-                        "download-raw-log",
-                        serde_json::json!({ "taskId": tid_o, "log": trimmed }),
+        let (mut success, cancelled, mut final_path, mut full_log) =
+            match run_ytdlp_attempt(&app, &args, &settings, &registry, false).await {
+                Ok(res) => res,
+                Err(msg) => {
+                    crate::send_native_notification(&app, "FlowDL - Échec", &msg);
+                    let _ = app.emit(
+                        "download-status",
+                        serde_json::json!({
+                            "taskId": args.task_id,
+                            "success": false,
+                            "error": msg,
+                            "status": "Échoué"
+                        }),
                     );
-                    if let Some(caps) = RE_PROGRESS.captures(&trimmed) {
-                        let percent = caps.get(1).and_then(|m| m.as_str().parse::<f64>().ok()).unwrap_or(0.0);
-                        let _ = app_o.emit(
-                            "download-progress",
-                            serde_json::json!({
-                                "taskId": tid_o,
-                                "percent": percent,
-                                "size": caps.get(2).map(|m| m.as_str()),
-                                "speed": caps.get(3).map(|m| m.as_str()),
-                                "eta": caps.get(4).map(|m| m.as_str()),
-                                "status": "Téléchargement..."
-                            }),
-                        );
-                    } else if trimmed.contains("[Merger]") {
-                        let _ = app_o.emit(
-                            "download-progress",
-                            serde_json::json!({
-                                "taskId": tid_o,
-                                "percent": 95,
-                                "status": "Assemblage audio/vidéo (FFmpeg)..."
-                            }),
-                        );
-                    } else if trimmed.contains("[ExtractAudio]") {
-                        let _ = app_o.emit(
-                            "download-progress",
-                            serde_json::json!({
-                                "taskId": tid_o,
-                                "percent": 95,
-                                "status": "Extraction/Conversion Audio..."
-                            }),
-                        );
-                    }
-                    if let Some(c) = extract_candidate_path(&trimmed, &mode_o) {
-                        final_path = c;
-                    }
+                    return;
                 }
-            }
-            (log, final_path)
-        });
+            };
 
-        let app_e = app.clone();
-        let tid_e = args.task_id.clone();
-        let err_handle = tokio::spawn(async move {
-            let mut log = String::new();
-            if let Some(err) = stderr {
-                let mut lines = BufReader::new(err).lines();
-                while let Ok(Some(line)) = lines.next_line().await {
-                    let t = line.trim().to_string();
-                    if !t.is_empty() {
-                        log.push_str(&t);
-                        log.push('\n');
-                        let _ = app_e.emit(
-                            "download-raw-log",
-                            serde_json::json!({ "taskId": tid_e, "log": t }),
-                        );
-                    }
-                }
-            }
-            log
-        });
-
-        let status = child.wait().await;
-        registry.remove(&args.task_id);
-        let (out_log, mut final_path) = out_handle.await.unwrap_or_default();
-        let err_log = err_handle.await.unwrap_or_default();
-        let full_log = format!("{out_log}\n{err_log}");
-
-        if registry.take_cancelled(&args.task_id) {
+        if cancelled {
             let _ = app.emit(
                 "download-status",
                 serde_json::json!({
                     "taskId": args.task_id,
                     "success": false,
                     "cancelled": true,
-                    "status": "Annulé par l'utilisateur",
-                    "error": "Téléchargement annulé par l'utilisateur"
+                    "status": "Annulé",
+                    "error": "Annulé"
                 }),
             );
             return;
         }
 
-        let mut success = status.map(|s| s.success()).unwrap_or(false);
-        final_path = clean_path_string(&final_path);
+        // Automatic one-shot fallback retry (handles transient SoundCloud 403 / IPv6 / HLS errors, resuming .part files).
+        if !success && should_retry_download(&args.url, &full_log) {
+            let _ = app.emit(
+                "download-progress",
+                serde_json::json!({
+                    "taskId": args.task_id,
+                    "stage": "retrying",
+                    "status": "Nouvelle tentative (reprise)..."
+                }),
+            );
+            if let Ok((ok2, cancelled2, path2, log2)) =
+                run_ytdlp_attempt(&app, &args, &settings, &registry, true).await
+            {
+                if cancelled2 {
+                    let _ = app.emit(
+                        "download-status",
+                        serde_json::json!({
+                            "taskId": args.task_id,
+                            "success": false,
+                            "cancelled": true,
+                            "status": "Annulé",
+                            "error": "Annulé"
+                        }),
+                    );
+                    return;
+                }
+                success = ok2;
+                if ok2 || !path2.is_empty() {
+                    final_path = path2;
+                }
+                full_log = format!("{full_log}\n{log2}");
+            }
+        }
 
         if args.mode == "thumbnail"
             && (final_path.is_empty()
@@ -1024,8 +1341,9 @@ pub fn spawn_download(
         if success {
             if (final_path.is_empty()
                 || !Path::new(&final_path).exists()
-                || !matches_mode_ext(&args.mode, &final_path))
-                && let Some(found) = find_most_recent_matching(Path::new(&args.dest_dir), &args.mode)
+                || !matches_mode_ext(effective_mode, &final_path))
+                && let Some(found) =
+                    find_most_recent_matching(Path::new(&args.dest_dir), effective_mode)
             {
                 final_path = found.to_string_lossy().into_owned();
             }
@@ -1065,7 +1383,7 @@ pub fn spawn_download(
             crate::send_native_notification(
                 &app,
                 "FlowDL - Téléchargement terminé",
-                &format!("Le fichier \"{base_display}\" a été téléchargé avec succès."),
+                &format!("\"{base_display}\" est prêt."),
             );
             let _ = app.emit(
                 "download-status",
@@ -1077,36 +1395,62 @@ pub fn spawn_download(
                 }),
             );
         } else {
-            let is_private = RE_PRIVATE.is_match(&full_log);
-            let needs_update = RE_NEEDS_UPDATE.is_match(&full_log) && !is_private;
-            let msg = if args.mode == "thumbnail" {
+            let err_kind = classify_error(&full_log);
+            let needs_update = matches!(err_kind, DownloadErrorKind::NeedsUpdate);
+            let msg = if args.mode == "thumbnail"
+                && !matches!(
+                    err_kind,
+                    DownloadErrorKind::CookiesError
+                        | DownloadErrorKind::AgeOrLogin
+                        | DownloadErrorKind::GeoBlocked
+                        | DownloadErrorKind::Network
+                )
+            {
                 if args.url.to_lowercase().contains("tiktok") {
-                    "Miniature TikTok non disponible : Cette vidéo ne fournit pas de miniature téléchargeable séparément.".to_string()
+                    "Miniature TikTok indisponible pour ce lien.".to_string()
                 } else if args.url.to_lowercase().contains("twitch") {
-                    "Miniature Twitch non disponible : Les flux en direct Twitch ne disposent pas de miniature fixe téléchargeable.".to_string()
+                    "Miniature Twitch indisponible pour ce lien.".to_string()
                 } else {
-                    "Miniature non disponible : La plateforme ou ce lien ne fournit pas de miniature téléchargeable.".to_string()
+                    "Miniature indisponible pour ce lien.".to_string()
                 }
-            } else if is_private {
-                "Lien ou playlist privée : Ce contenu n'est pas accessible publiquement.".to_string()
             } else {
-                "Erreur lors du téléchargement. Vérifiez le lien ou le journal.".to_string()
+                match err_kind {
+                    DownloadErrorKind::CookiesError => {
+                        "Lecture de la session navigateur impossible. Fermez-le puis réessayez."
+                            .to_string()
+                    }
+                    DownloadErrorKind::Drm => {
+                        "Contenu protégé par le diffuseur, téléchargement impossible.".to_string()
+                    }
+                    DownloadErrorKind::AgeOrLogin => {
+                        "Contenu soumis à une limite d'âge ou réservé aux membres.".to_string()
+                    }
+                    DownloadErrorKind::GeoBlocked => {
+                        "Ce contenu n'est pas disponible dans votre région.".to_string()
+                    }
+                    DownloadErrorKind::Private => {
+                        "Ce lien est privé, supprimé ou inaccessible.".to_string()
+                    }
+                    DownloadErrorKind::Network => {
+                        "Connexion interrompue. Cliquez sur Réessayer pour reprendre.".to_string()
+                    }
+                    DownloadErrorKind::NeedsUpdate => {
+                        "Téléchargement bloqué. Mettez à jour les outils puis réessayez."
+                            .to_string()
+                    }
+                    DownloadErrorKind::Generic => {
+                        "Téléchargement impossible. Vérifiez le lien ou réessayez.".to_string()
+                    }
+                }
             };
-            crate::send_native_notification(
-                &app,
-                "FlowDL - Échec du téléchargement",
-                if is_private {
-                    "Ce lien est privé ou restreint."
-                } else {
-                    &msg
-                },
-            );
+            crate::send_native_notification(&app, "FlowDL - Échec", &msg);
             let _ = app.emit(
                 "download-status",
                 serde_json::json!({
                     "taskId": args.task_id,
                     "success": false,
                     "error": msg,
+                    "errorKind": err_kind.as_str(),
                     "needsUpdate": needs_update,
                     "status": "Échoué"
                 }),
@@ -1156,4 +1500,101 @@ pub fn rename_file(old_path: &str, new_name: &str) -> Value {
     let new_path = target.to_string_lossy().into_owned();
     crate::storage::update_history_file_path(old_path, &new_path, &clean);
     serde_json::json!({ "success": true, "newPath": new_path, "newName": clean })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn soundcloud_errors_not_misclassified_as_private() {
+        assert_eq!(
+            classify_error("ERROR: [soundcloud] secret-track: HTTP Error 403: Forbidden"),
+            DownloadErrorKind::NeedsUpdate
+        );
+        assert_eq!(
+            classify_error("ERROR: [soundcloud] 123: This video is DRM protected"),
+            DownloadErrorKind::Drm
+        );
+        assert_eq!(
+            classify_error("ERROR: [soundcloud] 123: This track is private"),
+            DownloadErrorKind::Private
+        );
+        assert!(should_retry_download(
+            "https://soundcloud.com/artist/track/s-abc",
+            "HTTP Error 403: Forbidden"
+        ));
+        assert!(!should_retry_download(
+            "https://soundcloud.com/artist/track",
+            "This video is DRM protected"
+        ));
+    }
+
+    #[test]
+    fn soundcloud_args_use_audio_bitrate_and_retries() {
+        let args = StartDownloadArgs {
+            task_id: "t1".into(),
+            url: "https://soundcloud.com/artist/track".into(),
+            mode: "video".into(),
+            format: Some("mp4".into()),
+            quality: Some("audio-high".into()),
+            dest_dir: "/tmp".into(),
+            embed_metadata: Some(true),
+            embed_thumbnail: Some(true),
+            conflict_action: Some("replace".into()),
+            thumbnail_url: None,
+            is_resume: Some(false),
+        };
+        let settings = AppSettings::default();
+        let built = build_download_args(&args, &settings, Path::new("/bin"), true);
+        assert!(built.contains(&"-x".to_string()));
+        assert!(built.contains(&"320K".to_string()));
+        assert!(built.contains(&"--force-ipv4".to_string()));
+        assert!(built.contains(&"--continue".to_string()));
+        assert!(!built.contains(&"--force-overwrites".to_string()));
+        assert!(built.iter().any(|a| a.contains("format_id!*=preview")));
+        assert!(!built.contains(&"--cookies-from-browser".to_string()));
+    }
+
+    #[test]
+    fn cookies_browser_and_error_diagnostics() {
+        let args = StartDownloadArgs {
+            task_id: "t2".into(),
+            url: "https://www.youtube.com/watch?v=abc".into(),
+            mode: "video".into(),
+            format: Some("mp4".into()),
+            quality: Some("best".into()),
+            dest_dir: "/tmp".into(),
+            embed_metadata: Some(false),
+            embed_thumbnail: Some(false),
+            conflict_action: Some("replace".into()),
+            thumbnail_url: None,
+            is_resume: Some(true),
+        };
+        let mut settings = AppSettings::default();
+        settings.cookies_browser = "Firefox".into();
+        let built = build_download_args(&args, &settings, Path::new("/bin"), false);
+        assert!(built.contains(&"--cookies-from-browser".to_string()));
+        assert!(built.contains(&"firefox".to_string()));
+        assert!(built.contains(&"--continue".to_string()));
+        assert!(!built.contains(&"--force-overwrites".to_string()));
+
+        assert_eq!(
+            classify_error("Sign in to confirm your age"),
+            DownloadErrorKind::AgeOrLogin
+        );
+        assert_eq!(
+            classify_error("Video unavailable in your country"),
+            DownloadErrorKind::GeoBlocked
+        );
+        assert_eq!(
+            classify_error("Read timed out while downloading fragment"),
+            DownloadErrorKind::Network
+        );
+        assert_eq!(
+            classify_error("ERROR: Could not find chrome cookies database"),
+            DownloadErrorKind::CookiesError
+        );
+        assert_eq!(normalize_cookies_browser("unknown"), None);
+    }
 }
