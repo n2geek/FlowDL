@@ -5,7 +5,7 @@ const EMBEDDED_PACKAGE_JSON: &str = include_str!("../../package.json");
 
 /// Parse current version's embedded Release Notes straight from `package.json`.
 /// This guarantees editing `package.json` for a new version updates both the app version
-/// and its "Nouveautés" dialog automatically — impossible to forget!
+/// and its "Nouveautés" dialog automatically so they stay in sync.
 pub fn embedded_release_notes() -> ReleaseNotes {
     let Ok(val) = serde_json::from_str::<Value>(EMBEDDED_PACKAGE_JSON) else {
         return ReleaseNotes::default();

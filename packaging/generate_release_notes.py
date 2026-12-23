@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract release-notes.json (with GitHub raw image URLs) and Markdown body from package.json."""
+"""Extract release-notes.json and concise Markdown body from package.json."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 REPO = "n2geek/FlowDL"
+SITE_URL = "https://n2geek.github.io/FlowDL/"
 
 
 def abs_image_url(path: str, tag: str) -> str:
@@ -25,7 +26,7 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     pkg = json.loads(Path("package.json").read_text(encoding="utf-8"))
-    version = str(pkg.get("version", "2.0.0")).lstrip("vV")
+    version = str(pkg.get("version", "2.1.0")).lstrip("vV")
     if not tag:
         tag = f"v{version}"
 
@@ -58,10 +59,9 @@ def main() -> None:
 
     if highlights:
         lines.append("")
-        lines.append("### Points forts")
         for h in highlights:
             tag_label = f"[{h.get('tag')}] " if h.get("tag") else ""
-            lines.append(f"- **{tag_label}{h.get('title', '')}** — {h.get('description', '')}")
+            lines.append(f"- **{tag_label}{h.get('title', '')}** : {h.get('description', '')}")
             if h.get("image"):
                 lines.append("")
                 lines.append(f"  ![{h.get('title', '')}]({h['image']})")
@@ -83,18 +83,15 @@ def main() -> None:
     lines.extend(
         [
             "",
-            "---",
             "### Téléchargements",
-            "| Plateforme | Fichier | Architecture |",
-            "| --- | --- | --- |",
-            "| **Windows** | `FlowDL_Setup_x64.exe` | 64-bit (Installateur) |",
-            "| **Windows (Portable)** | `FlowDL-Windows-x64-portable.zip` | 64-bit (Sans installation) |",
-            "| **macOS Apple Silicon** | `FlowDL-macOS-arm64.dmg` | M1 / M2 / M3 / M4 |",
-            "| **macOS Intel** | `FlowDL-macOS-x64.dmg` | Mac Intel x86_64 |",
+            f"Guide et téléchargement rapide : {SITE_URL}",
             "",
-            "> **Première ouverture macOS (sans certificat Apple Developer) :** glissez **FlowDL.app** dans **Applications**. Si macOS affiche une alerte, ouvrez **Réglages Système → Confidentialité et sécurité → Ouvrir quand même**, ou exécutez dans Terminal : `xattr -dr com.apple.quarantine /Applications/FlowDL.app`",
-            "",
-            "Vérifiez l'intégrité des fichiers avec `SHA256SUMS.txt`.",
+            "| Plateforme | Fichier |",
+            "| --- | --- |",
+            "| macOS Apple Silicon (M1 à M4) | `FlowDL-macOS-arm64.dmg` |",
+            "| macOS Intel | `FlowDL-macOS-x64.dmg` |",
+            "| Windows 10 / 11 | `FlowDL_Setup_x64.exe` |",
+            "| Windows portable | `FlowDL-Windows-x64-portable.zip` |",
         ]
     )
 

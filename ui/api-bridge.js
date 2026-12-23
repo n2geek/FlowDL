@@ -1,8 +1,8 @@
-// FlowDL Tauri v2 IPC Bridge — exposes the exact same `window.api` contract to the original UI.
+// FlowDL desktop IPC bridge
 (function () {
   const tauri = window.__TAURI__;
   if (!tauri || !tauri.core) {
-    console.error('Tauri global API not available');
+    console.error('Desktop bridge unavailable');
     return;
   }
 
@@ -14,37 +14,48 @@
     listen(eventName, (event) => cb(event.payload)).then((fn) => unlisteners.push(fn));
   }
 
-  // Detect platform immediately so macOS traffic-light padding applies before first paint
+  function applyPlatformClass(plat) {
+    const isMac = plat === 'darwin';
+    document.documentElement.classList.toggle('is-mac', isMac);
+    document.documentElement.classList.toggle('is-win', !isMac);
+  }
+
+  function applyFullscreenClass(fs) {
+    document.documentElement.classList.toggle('is-fullscreen', Boolean(fs));
+  }
+
+  const guessedPlatform = navigator.userAgent.toLowerCase().includes('mac') ? 'darwin' : 'win32';
+  applyPlatformClass(guessedPlatform);
+
   invoke('get_platform')
     .then((plat) => {
       window.api.platform = plat;
-      if (plat === 'darwin') {
-        document.documentElement.classList.add('is-mac');
-      } else {
-        document.documentElement.classList.add('is-win');
-      }
+      applyPlatformClass(plat);
     })
     .catch(() => {});
 
-  window.api = {
-    platform: navigator.userAgent.toLowerCase().includes('mac') ? 'darwin' : 'win32',
+  invoke('is_fullscreen')
+    .then((fs) => applyFullscreenClass(fs))
+    .catch(() => {});
 
-    // Binaries & yt-dlp updates
+  trackListen('window-fullscreen', (fs) => applyFullscreenClass(fs));
+
+  window.api = {
+    platform: guessedPlatform,
+
+    isFullscreen: () => invoke('is_fullscreen'),
     checkBinaries: () => invoke('check_binaries'),
     downloadBinaries: () => invoke('download_binaries'),
     updateYtdlp: () => invoke('update_ytdlp'),
 
-    // Directories
     getDefaultDownloadDir: () => invoke('get_default_download_dir'),
     selectDownloadDir: () => invoke('select_download_dir'),
 
-    // Metadata & downloads
     getMetadata: (url) => invoke('get_metadata', { url }),
     getPlaylistInfo: (url) => invoke('get_playlist_info', { url }),
     startDownload: (args) => invoke('start_download', { args }),
     cancelDownload: (taskId) => invoke('cancel_download', { taskId }),
 
-    // File operations
     openFile: (filePath) => invoke('open_file', { filePath }),
     showInFolder: (filePath) => invoke('show_in_folder', { filePath }),
     renameFile: (args) => invoke('rename_file', { oldPath: args.oldPath, newName: args.newName }),
@@ -59,7 +70,6 @@
         url: args.url || null,
       }),
 
-    // Settings & history
     getSettings: () => invoke('get_settings'),
     saveSettings: (settings) => invoke('save_settings', { settings }),
     getHistory: () => invoke('get_history'),
@@ -68,7 +78,6 @@
     clearHistory: () => invoke('clear_history'),
     getClipboardText: () => invoke('get_clipboard_text'),
 
-    // App version, updates & release notes
     getAppVersion: () => invoke('get_app_version'),
     getPlatformLabel: () => invoke('get_platform_label'),
     getReleaseNotes: () => invoke('get_release_notes'),
@@ -80,12 +89,10 @@
         assetName: args.assetName || null,
       }),
 
-    // Window controls (frameless Windows chrome)
     windowMinimize: () => invoke('window_minimize'),
     windowToggleMaximize: () => invoke('window_toggle_maximize'),
     windowClose: () => invoke('window_close'),
 
-    // Event listeners from backend core
     onInitProgress: (cb) => trackListen('init-progress', cb),
     onUpdateProgress: (cb) => trackListen('update-progress', cb),
     onDownloadProgress: (cb) => trackListen('download-progress', cb),
@@ -94,6 +101,7 @@
     onAppUpdateProgress: (cb) => trackListen('app-update-progress', cb),
     onTrayDownloadUrl: (cb) => trackListen('tray-download-url', cb),
     onSettingsUpdated: (cb) => trackListen('settings-updated', cb),
+    onFullscreenChange: (cb) => trackListen('window-fullscreen', cb),
 
     removeAllListeners: () => {
       while (unlisteners.length) {
@@ -102,8 +110,4 @@
       }
     },
   };
-
-  if (window.api.platform === 'darwin') {
-    document.documentElement.classList.add('is-mac');
-  }
 })();

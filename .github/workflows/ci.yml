@@ -1,4 +1,4 @@
-name: CI — FlowDL (Rust + Tauri v2)
+name: CI FlowDL
 
 on:
   push:

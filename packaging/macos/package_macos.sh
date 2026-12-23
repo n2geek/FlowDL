@@ -43,7 +43,7 @@ if [[ -n "${APPLE_SIGNING_IDENTITY:-}" ]]; then
     --sign "${APPLE_SIGNING_IDENTITY}" \
     "${APP_DIR}"
 else
-  echo "No Developer ID identity configured — applying ad-hoc signature for ${ARCH_LABEL}"
+  echo "No Developer ID identity configured: applying ad-hoc signature for ${ARCH_LABEL}"
   codesign --force --deep --sign - \
     --entitlements "${ROOT_DIR}/packaging/macos/entitlements.plist" \
     "${APP_DIR}"

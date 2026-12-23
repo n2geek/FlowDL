@@ -11,11 +11,12 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "FlowDL",
         "width": 1080,
-        "height": 750,
+        "height": 740,
         "minWidth": 880,
-        "minHeight": 620,
+        "minHeight": 600,
         "center": true,
         "decorations": false,
         "transparent": false,

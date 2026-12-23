@@ -28,3 +28,6 @@ Thumbs.db
 .idea/
 .vscode/
 .pytest_cache/
+
+# Built packages
+/dist/

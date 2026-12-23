@@ -7,13 +7,16 @@ mod storage;
 mod updater;
 
 use downloader::{ProcessRegistry, StartDownloadArgs};
-use models::{AppSettings, AppUpdateCheckResult, BinariesCheck, GenericResult, HistoryItem, ReleaseNotes};
+use models::{
+    AppSettings, AppUpdateCheckResult, BinariesCheck, GenericResult, HistoryItem, ReleaseNotes,
+};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_notification::NotificationExt;
@@ -21,17 +24,15 @@ use tauri_plugin_notification::NotificationExt;
 struct AppState {
     registry: Arc<ProcessRegistry>,
     is_quitting: Arc<Mutex<bool>>,
+    is_fullscreen: AtomicBool,
     tray_toggle_item: Mutex<Option<MenuItem<tauri::Wry>>>,
     tray_bg_item: Mutex<Option<CheckMenuItem<tauri::Wry>>>,
+    #[cfg(target_os = "macos")]
+    tray_dock_item: Mutex<Option<CheckMenuItem<tauri::Wry>>>,
 }
 
 pub fn send_native_notification(app: &AppHandle, title: &str, body: &str) {
-    let _ = app
-        .notification()
-        .builder()
-        .title(title)
-        .body(body)
-        .show();
+    let _ = app.notification().builder().title(title).body(body).show();
 }
 
 fn build_tray_icon_image() -> Option<Image<'static>> {
@@ -64,6 +65,41 @@ fn update_tray_visibility_label(app: &AppHandle, visible: bool) {
     }
 }
 
+#[cfg(target_os = "macos")]
+fn sync_macos_activation_policy(app: &AppHandle, window_visible: bool) {
+    let settings = storage::load_settings();
+    let hide_dock = settings.hide_dock_icon_when_hidden
+        && settings.minimize_to_tray_on_close
+        && settings.enable_tray_icon;
+    let policy = if !window_visible && hide_dock {
+        tauri::ActivationPolicy::Accessory
+    } else {
+        tauri::ActivationPolicy::Regular
+    };
+    let _ = app.set_activation_policy(policy);
+}
+
+fn show_main_window(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    sync_macos_activation_policy(app, true);
+
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+        update_tray_visibility_label(app, true);
+    }
+}
+
+fn hide_main_window(app: &AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.hide();
+        update_tray_visibility_label(app, false);
+    }
+    #[cfg(target_os = "macos")]
+    sync_macos_activation_policy(app, false);
+}
+
 fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let settings = storage::load_settings();
     if !settings.enable_tray_icon {
@@ -73,38 +109,45 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         return Ok(());
     }
 
-    let header = MenuItem::with_id(app, "header", "FlowDL Media Downloader", false, None::<&str>)?;
+    let header = MenuItem::with_id(app, "header", "FlowDL", false, None::<&str>)?;
     let toggle = MenuItem::with_id(app, "toggle", "Masquer la fenêtre", true, None::<&str>)?;
     let paste = MenuItem::with_id(
         app,
         "paste",
-        "Télécharger le lien du presse-papier",
+        "Télécharger le lien copié",
         true,
         None::<&str>,
     )?;
     let bg = CheckMenuItem::with_id(
         app,
         "bg",
-        "Arrière-plan à la fermeture",
+        "Garder en arrière-plan",
         true,
         settings.minimize_to_tray_on_close,
         None::<&str>,
     )?;
+    #[cfg(target_os = "macos")]
+    let hide_dock = CheckMenuItem::with_id(
+        app,
+        "hide_dock",
+        "Masquer du Dock en arrière-plan",
+        true,
+        settings.hide_dock_icon_when_hidden,
+        None::<&str>,
+    )?;
     let quit = MenuItem::with_id(app, "quit", "Quitter FlowDL", true, None::<&str>)?;
 
+    let sep1 = PredefinedMenuItem::separator(app)?;
+    let sep2 = PredefinedMenuItem::separator(app)?;
+    let sep3 = PredefinedMenuItem::separator(app)?;
+
+    #[cfg(target_os = "macos")]
     let menu = Menu::with_items(
         app,
-        &[
-            &header,
-            &PredefinedMenuItem::separator(app)?,
-            &toggle,
-            &paste,
-            &PredefinedMenuItem::separator(app)?,
-            &bg,
-            &PredefinedMenuItem::separator(app)?,
-            &quit,
-        ],
+        &[&header, &sep1, &toggle, &paste, &sep2, &bg, &hide_dock, &sep3, &quit],
     )?;
+    #[cfg(not(target_os = "macos"))]
+    let menu = Menu::with_items(app, &[&header, &sep1, &toggle, &paste, &sep2, &bg, &sep3, &quit])?;
 
     if let Some(state) = app.try_state::<AppState>() {
         if let Ok(mut g) = state.tray_toggle_item.lock() {
@@ -113,19 +156,26 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         if let Ok(mut g) = state.tray_bg_item.lock() {
             *g = Some(bg.clone());
         }
+        #[cfg(target_os = "macos")]
+        if let Ok(mut g) = state.tray_dock_item.lock() {
+            *g = Some(hide_dock.clone());
+        }
     }
 
     let mut builder = TrayIconBuilder::with_id("flowdl-tray")
         .menu(&menu)
-        .tooltip("FlowDL - Téléchargeur Média Ultra-Rapide")
+        .tooltip("FlowDL")
         .show_menu_on_left_click(false);
 
     if let Some(icon) = build_tray_icon_image() {
-        builder = builder.icon(icon);
-    }
-    #[cfg(target_os = "macos")]
-    {
-        builder = builder.icon_as_template(true);
+        #[cfg(target_os = "macos")]
+        {
+            builder = builder.icon_templated(icon);
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            builder = builder.icon(icon);
+        }
     }
 
     builder
@@ -133,13 +183,9 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             "toggle" => {
                 if let Some(win) = app.get_webview_window("main") {
                     if win.is_visible().unwrap_or(false) {
-                        let _ = win.hide();
-                        update_tray_visibility_label(app, false);
+                        hide_main_window(app);
                     } else {
-                        let _ = win.unminimize();
-                        let _ = win.show();
-                        let _ = win.set_focus();
-                        update_tray_visibility_label(app, true);
+                        show_main_window(app);
                     }
                 }
             }
@@ -147,13 +193,8 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 if let Ok(text) = app.clipboard().read_text() {
                     let t = text.trim().to_string();
                     if t.starts_with("http://") || t.starts_with("https://") {
-                        if let Some(win) = app.get_webview_window("main") {
-                            let _ = win.unminimize();
-                            let _ = win.show();
-                            let _ = win.set_focus();
-                            update_tray_visibility_label(app, true);
-                            let _ = app.emit("tray-download-url", t);
-                        }
+                        show_main_window(app);
+                        let _ = app.emit("tray-download-url", t);
                     }
                 }
             }
@@ -167,6 +208,42 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 {
                     let _ = item.set_checked(current.minimize_to_tray_on_close);
                 }
+                #[cfg(target_os = "macos")]
+                {
+                    let visible = app
+                        .get_webview_window("main")
+                        .and_then(|w| w.is_visible().ok())
+                        .unwrap_or(true);
+                    sync_macos_activation_policy(app, visible);
+                }
+                let _ = app.emit("settings-updated", current);
+            }
+            #[cfg(target_os = "macos")]
+            "hide_dock" => {
+                let mut current = storage::load_settings();
+                current.hide_dock_icon_when_hidden = !current.hide_dock_icon_when_hidden;
+                if current.hide_dock_icon_when_hidden {
+                    current.minimize_to_tray_on_close = true;
+                    current.enable_tray_icon = true;
+                }
+                let _ = storage::save_settings(&current);
+                if let Some(state) = app.try_state::<AppState>() {
+                    if let Ok(guard) = state.tray_dock_item.lock()
+                        && let Some(ref item) = *guard
+                    {
+                        let _ = item.set_checked(current.hide_dock_icon_when_hidden);
+                    }
+                    if let Ok(guard) = state.tray_bg_item.lock()
+                        && let Some(ref item) = *guard
+                    {
+                        let _ = item.set_checked(current.minimize_to_tray_on_close);
+                    }
+                }
+                let visible = app
+                    .get_webview_window("main")
+                    .and_then(|w| w.is_visible().ok())
+                    .unwrap_or(true);
+                sync_macos_activation_policy(app, visible);
                 let _ = app.emit("settings-updated", current);
             }
             "quit" => {
@@ -190,13 +267,9 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 } => {
                     if let Some(win) = app.get_webview_window("main") {
                         if win.is_visible().unwrap_or(false) && win.is_focused().unwrap_or(false) {
-                            let _ = win.hide();
-                            update_tray_visibility_label(app, false);
+                            hide_main_window(app);
                         } else {
-                            let _ = win.unminimize();
-                            let _ = win.show();
-                            let _ = win.set_focus();
-                            update_tray_visibility_label(app, true);
+                            show_main_window(app);
                         }
                     }
                 }
@@ -204,12 +277,7 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                     button: MouseButton::Left,
                     ..
                 } => {
-                    if let Some(win) = app.get_webview_window("main") {
-                        let _ = win.unminimize();
-                        let _ = win.show();
-                        let _ = win.set_focus();
-                        update_tray_visibility_label(app, true);
-                    }
+                    show_main_window(app);
                 }
                 _ => {}
             }
@@ -220,12 +288,19 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
 }
 
 // =====================================================================
-// TAURI COMMANDS (1:1 parity with original FlowDL window.api contract)
+// COMMANDS
 // =====================================================================
 
 #[tauri::command]
 fn get_platform() -> &'static str {
     platform::platform_id_js()
+}
+
+#[tauri::command]
+fn is_fullscreen(app: AppHandle) -> bool {
+    app.get_webview_window("main")
+        .and_then(|w| w.is_fullscreen().ok())
+        .unwrap_or(false)
 }
 
 #[tauri::command]
@@ -259,7 +334,11 @@ fn get_settings() -> AppSettings {
 }
 
 #[tauri::command]
-fn save_settings(app: AppHandle, state: State<'_, AppState>, settings: AppSettings) -> GenericResult {
+fn save_settings(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    settings: AppSettings,
+) -> GenericResult {
     let res = storage::save_settings(&settings);
     if settings.enable_tray_icon {
         let _ = setup_tray(&app);
@@ -268,8 +347,22 @@ fn save_settings(app: AppHandle, state: State<'_, AppState>, settings: AppSettin
         {
             let _ = item.set_checked(settings.minimize_to_tray_on_close);
         }
+        #[cfg(target_os = "macos")]
+        if let Ok(guard) = state.tray_dock_item.lock()
+            && let Some(ref item) = *guard
+        {
+            let _ = item.set_checked(settings.hide_dock_icon_when_hidden);
+        }
     } else if let Some(tray) = app.remove_tray_by_id("flowdl-tray") {
         drop(tray);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let visible = app
+            .get_webview_window("main")
+            .and_then(|w| w.is_visible().ok())
+            .unwrap_or(true);
+        sync_macos_activation_policy(&app, visible);
     }
     match res {
         Ok(()) => GenericResult::ok(),
@@ -312,7 +405,9 @@ fn get_default_download_dir() -> String {
     if !s.download_dir.trim().is_empty() {
         s.download_dir
     } else {
-        platform::default_downloads_dir().to_string_lossy().into_owned()
+        platform::default_downloads_dir()
+            .to_string_lossy()
+            .into_owned()
     }
 }
 
@@ -354,10 +449,10 @@ fn check_existing_file(
 fn delete_file(file_path: String) -> GenericResult {
     let clean = sanitize::clean_path_string(&file_path);
     let p = Path::new(&clean);
-    if p.exists() {
-        if let Err(e) = std::fs::remove_file(p) {
-            return GenericResult::err(e.to_string());
-        }
+    if p.exists()
+        && let Err(e) = std::fs::remove_file(p)
+    {
+        return GenericResult::err(e.to_string());
     }
     GenericResult::ok()
 }
@@ -471,10 +566,7 @@ fn window_close(app: AppHandle, state: State<'_, AppState>) {
     let settings = storage::load_settings();
     let quitting = state.is_quitting.lock().map(|q| *q).unwrap_or(false);
     if !quitting && settings.minimize_to_tray_on_close && app.tray_by_id("flowdl-tray").is_some() {
-        if let Some(win) = app.get_webview_window("main") {
-            let _ = win.hide();
-            update_tray_visibility_label(&app, false);
-        }
+        hide_main_window(&app);
         return;
     }
     if let Ok(mut q) = state.is_quitting.lock() {
@@ -496,22 +588,19 @@ pub fn run() {
         .manage(AppState {
             registry,
             is_quitting: is_quitting.clone(),
+            is_fullscreen: AtomicBool::new(false),
             tray_toggle_item: Mutex::new(None),
             tray_bg_item: Mutex::new(None),
+            #[cfg(target_os = "macos")]
+            tray_dock_item: Mutex::new(None),
         })
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            if let Some(win) = app.get_webview_window("main") {
-                let _ = win.unminimize();
-                let _ = win.show();
-                let _ = win.set_focus();
-                update_tray_visibility_label(app, true);
-            }
+            show_main_window(app);
         }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
-            // Configure macOS menu bar & native overlay traffic lights while keeping Windows frameless chrome identical to v1
             #[cfg(target_os = "macos")]
             {
                 use tauri::menu::Submenu;
@@ -552,24 +641,33 @@ pub fn run() {
                     &[
                         &PredefinedMenuItem::minimize(app, None)?,
                         &PredefinedMenuItem::maximize(app, None)?,
+                        &PredefinedMenuItem::separator(app)?,
+                        &PredefinedMenuItem::fullscreen(app, Some("Plein écran"))?,
                     ],
                 )?;
                 let menu = Menu::with_items(app, &[&app_menu, &edit_menu, &win_menu])?;
                 app.set_menu(menu)?;
+            }
 
-                // Replace window style on macOS with native traffic-light overlay matching original v1
-                if let Some(win) = app.get_webview_window("main") {
-                    let _ = win.set_decorations(true);
-                    let _ = win.set_title_bar_style(tauri::TitleBarStyle::Overlay);
-                    let _ = win.set_title("");
-                }
+            if let Some(cfg) = app.config().app.windows.first() {
+                let win_builder = WebviewWindowBuilder::from_config(app.handle(), cfg)?;
+                #[cfg(target_os = "macos")]
+                let win_builder = win_builder
+                    .decorations(true)
+                    .title("")
+                    .title_bar_style(tauri::TitleBarStyle::Overlay)
+                    .hidden_title(true)
+                    .traffic_light_position(tauri::LogicalPosition::new(18.0, 27.0));
+                #[cfg(not(target_os = "macos"))]
+                let win_builder = win_builder.decorations(false);
+                win_builder.build()?;
             }
 
             let _ = setup_tray(app.handle());
             Ok(())
         })
-        .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
+        .on_window_event(|window, event| match event {
+            WindowEvent::CloseRequested { api, .. } => {
                 let app = window.app_handle();
                 let settings = storage::load_settings();
                 let quitting = app
@@ -581,15 +679,26 @@ pub fn run() {
                     && app.tray_by_id("flowdl-tray").is_some()
                 {
                     api.prevent_close();
-                    let _ = window.hide();
-                    update_tray_visibility_label(app, false);
+                    hide_main_window(app);
                 } else if let Some(state) = app.try_state::<AppState>() {
                     state.registry.kill_all();
                 }
             }
+            WindowEvent::Resized(_) => {
+                let app = window.app_handle();
+                let fs = window.is_fullscreen().unwrap_or(false);
+                if let Some(state) = app.try_state::<AppState>() {
+                    let prev = state.is_fullscreen.swap(fs, Ordering::Relaxed);
+                    if prev != fs {
+                        let _ = app.emit("window-fullscreen", fs);
+                    }
+                }
+            }
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             get_platform,
+            is_fullscreen,
             get_platform_label,
             get_app_version,
             get_release_notes,
@@ -627,23 +736,16 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building FlowDL");
 
-    app.run(move |app_handle, event| {
-        match event {
-            tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit => {
-                reg_for_exit.kill_all();
-            }
-            #[cfg(target_os = "macos")]
-            tauri::RunEvent::Reopen { .. } => {
-                if let Some(win) = app_handle.get_webview_window("main") {
-                    let _ = win.unminimize();
-                    let _ = win.show();
-                    let _ = win.set_focus();
-                    update_tray_visibility_label(app_handle, true);
-                }
-            }
-            _ => {
-                let _ = app_handle;
-            }
+    app.run(move |app_handle, event| match event {
+        tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit => {
+            reg_for_exit.kill_all();
+        }
+        #[cfg(target_os = "macos")]
+        tauri::RunEvent::Reopen { .. } => {
+            show_main_window(app_handle);
+        }
+        _ => {
+            let _ = app_handle;
         }
     });
 }

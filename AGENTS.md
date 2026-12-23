@@ -1,43 +1,33 @@
-# FlowDL — Instructions Projet (Antigravity)
+# FlowDL : Instructions projet
 
-Ce fichier est chargé automatiquement par Antigravity sur n'importe quelle machine (Windows ou macOS) afin de conserver tout le contexte et les règles du projet.
+Ce fichier conserve le contexte et les règles produit du dépôt pour toutes les sessions.
 
 ## Architecture
-- **`src-tauri/`** : cœur **100 % Rust (Tauri v2)** — téléchargement `yt-dlp` / `FFmpeg`, gestion multi-OS/arch (`platform.rs`), persistance atomique (`storage.rs`), updater GitHub Releases (`updater.rs`), notes de version embarquées (`release_notes.rs`), tray icon et menus natifs.
-- **`ui/`** : interface web originale v1.x restaurée à l'identique (`index.html`, `styles.css`, `renderer.js`, `api-bridge.js`, `assets/release/`). Embarquée dans le binaire via Tauri (`frontendDist: "../ui"`, `custom-protocol` activé par défaut).
-- **`package.json`** : **unique source de vérité** pour `"version"` et `"releaseNotes"` (lus par `src-tauri/tauri.conf.json`, embarqués par `src-tauri/src/release_notes.rs` via `include_str!("../../package.json")`, et extraits par `packaging/generate_release_notes.py` lors des releases).
-- **`packaging/`** : scripts de packaging macOS (`package_macos.sh`, `Info.plist.in`, `entitlements.plist`, `generate_icns.py`), Windows (`windows/FlowDL.iss`) et générateur de release notes (`generate_release_notes.py`).
-- **`website/`** : site statique autonome (sans PHP/SQL/comptes) avec détection OS/arch, hydratation live des releases GitHub et guides visuels Gatekeeper/SmartScreen.
-- **`legacy_python/`** : archive conservée intacte. Ne pas modifier sauf demande explicite.
-- **`server/`** et **`website/api/config.local.php`** : fichiers locaux non suivis par Git (ne pas supprimer / ne pas commiter).
+- `src-tauri/` : cœur applicatif (téléchargements `yt-dlp` / `FFmpeg`, gestion multi-OS, persistance locale, updater GitHub Releases, barre des menus / notification, gestion du plein écran et du masquage du Dock sur macOS).
+- `ui/` : interface desktop locale (Poppins embarquée dans `ui/fonts/`, icônes SVG inline, aucune dépendance externe).
+- `package.json` : source unique de `"version"` et `"releaseNotes"` (lus par `src-tauri/tauri.conf.json`, embarqués par `src-tauri/src/release_notes.rs`, extraits par `packaging/generate_release_notes.py`).
+- `packaging/` : scripts de packaging macOS, installateur Windows (`windows/FlowDL.iss`) et générateur de notes de version.
+- `website/` : site statique autonome déployé sur GitHub Pages via `.github/workflows/pages.yml` (`https://n2geek.github.io/FlowDL/`).
+- `legacy_python/` : archive intacte, ne pas modifier sauf demande explicite.
+- `server/` et `website/api/config.local.php` : fichiers locaux ignorés par Git, ne pas supprimer ni commiter.
 
 ## Règles produit impératives
-1. **Langue** : toujours répondre à l'utilisateur en **français**.
-2. **Pas de mention de la stack dans l'app** : ne jamais afficher `Rust`, `Tauri` ou `GPUI` dans l'interface desktop (`ui/`, barre de titre, Paramètres, À propos, menu tray, ni le texte de `releaseNotes` dans `package.json`). Le site web (`website/`), lui, parle bien de la réécriture Rust et de la sortie macOS.
-3. **Interface identique à l'originale** : conserver la structure, le style, les onglets, les modales et les contrôles de `ui/` (les boutons de fenêtre Windows sont masqués automatiquement sur macOS via `html.is-mac`).
-4. **Zéro système de compte** : aucun login, auth, PHP, PHPMailer ou base SQL dans l'app ou le site.
-5. **1 seul fichier pour publier une version** : à chaque nouvelle version, éditer uniquement `package.json` (`version` + `releaseNotes`). Les images locales des notes de version vont dans `ui/assets/release/` (ex: `"assets/release/v2.1.png"`).
+1. **Langue** : toujours répondre à l'utilisateur en français.
+2. **Aucun tiret cadratin** : ne jamais utiliser le caractère U+2014 (tiret cadratin) nulle part (app, site, README, release notes, scripts, commentaires, réponses).
+3. **Zéro jargon technique dans le contenu visible** : ne pas mentionner de stack technique ni de termes internes dans l'application, les release notes ou le site.
+4. **Ne pas transformer les consignes en slogans** : ne jamais écrire de commentaires ou badges du type « sans compte », « sans pub », « sans serveur » dans l'app ou sur le site.
+5. **Style sobre et fidèle** : conserver la palette sombre bleu/violet FlowDL et la police **Poppins**. Éviter les effets glow, le glassmorphism excessif et les boîtes imbriquées inutiles.
+6. **macOS** :
+   - Navigation centrée dans la barre de titre (`grid-template-columns: 1fr auto 1fr`).
+   - Boutons de fenêtre (traffic lights) alignés proprement.
+   - Marge gauche retirée automatiquement en plein écran (`html.is-fullscreen`).
+   - Paramètre « Masquer du Dock en arrière-plan » (`hideDockIconWhenHidden`).
+7. **Release notes courtes** : aller à l'essentiel, quelques lignes lisibles en quelques secondes.
+8. **Captures réelles uniquement** : toute image du site, du guide d'installation ou des release notes doit être une vraie capture basée sur l'application (ou du système réel). Ne jamais dessiner de fausses interfaces en HTML ni générer par IA des images sans rapport avec l'app.
+9. **Gestion complète** : l'assistant gère l'intégration, les builds, les tests, les captures et la publication des releases.
 
-## Commandes utiles (macOS & Windows)
-```bash
-# Vérifications rapides
-node --check ui/renderer.js && node --check ui/api-bridge.js && node --check website/app.js
-cargo test --manifest-path src-tauri/Cargo.toml
-
-# Build release natif
-cargo build --manifest-path src-tauri/Cargo.toml --release
-
-# Packaging local macOS (.app, .dmg, .zip) — sur Mac Apple Silicon :
-./packaging/macos/package_macos.sh aarch64-apple-darwin arm64 2.0.0
-# Sur Mac Intel :
-./packaging/macos/package_macos.sh x86_64-apple-darwin x64 2.0.0
-
-# Test local de l'extraction des release notes
-python3 packaging/generate_release_notes.py v2.0.0 /tmp/flowdl-meta
-```
-
-## Publication d'une release GitHub
-Dépôt officiel : `https://github.com/n2geek/FlowDL.git`
+## Publication d'une release
+Mettre à jour uniquement `package.json` (`version` + `releaseNotes`) et ajouter les vraies captures dans `ui/assets/release/` (ainsi que `Cargo.toml` si besoin pour aligner la version), puis :
 ```bash
 git add -A
 git commit -m "chore: release vX.Y.Z"
@@ -45,11 +35,9 @@ git tag -a vX.Y.Z -m "FlowDL vX.Y.Z"
 git push origin main
 git push origin refs/tags/vX.Y.Z
 ```
-Toujours pousser **uniquement le nouveau tag** (`refs/tags/vX.Y.Z`) plutôt que `--tags` afin de ne pas repousser d'anciens tags locaux.
+Toujours pousser uniquement le nouveau tag (`refs/tags/vX.Y.Z`), jamais `--tags`.
 
-## Notes CI/CD GitHub Actions
-- **`macos-14` a été retiré** par GitHub en novembre 2026.
-- Le pool public de runners macOS ARM64 (`macos-15` / `macos-latest`) étant régulièrement saturé, les workflows **`ci.yml`** et **`release.yml`** cross-compilent **`aarch64-apple-darwin`** directement sur **`macos-15-intel`** avec `MACOSX_DEPLOYMENT_TARGET=12.0`.
-- Par défaut, les builds macOS sont signés en **ad-hoc** (`codesign --sign -`). Ajouter les secrets `APPLE_*` dans GitHub active automatiquement la signature Developer ID et la notarisation.
-- Respecter les fins de ligne définies dans `.gitattributes` (`LF` pour `*.sh`, `*.plist*`, `*.yml`, `*.yaml` ; `CRLF` pour `*.iss`).
-- Les workflows utilisent `concurrency` pour annuler automatiquement les runs remplacés.
+## Notes CI/CD
+- `macos-14` est retiré par GitHub ; `ci.yml` et `release.yml` cross-compilent `aarch64-apple-darwin` sur `macos-15-intel` avec `MACOSX_DEPLOYMENT_TARGET=12.0`.
+- `pages.yml` déploie `website/` sur GitHub Pages à chaque push sur `main`.
+- Fins de ligne définies dans `.gitattributes` (`LF` pour `*.sh`, `*.plist*`, `*.yml`, `*.yaml` ; `CRLF` pour `*.iss`).

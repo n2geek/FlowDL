@@ -1,6 +1,4 @@
-// ----------------------------------------------------
-// FLOWDL - RENDU & LOGIQUE DE L'INTERFACE UTILISATEUR
-// ----------------------------------------------------
+// FlowDL UI logic
 
 let currentSettings = {};
 let appHistory = [];
@@ -8,13 +6,11 @@ let activeTab = 'tab-video';
 let activeHistoryFilter = 'all';
 const activeTasks = new Map();
 
-if (window.api && window.api.platform === 'darwin') {
-  document.documentElement.classList.add('is-mac');
+function svgIcon(name, cls = 'icon') {
+  return `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 }
 
-// Elements DOM
 const elements = {
-  // Overlays & Modals
   initOverlay: document.getElementById('init-overlay'),
   initStatusText: document.getElementById('init-status-text'),
   initProgressBar: document.getElementById('init-progress-bar'),
@@ -27,7 +23,6 @@ const elements = {
   updateModalStatus: document.getElementById('update-modal-status'),
   updateModalTitle: document.getElementById('update-modal-title'),
 
-  // Rich Release Notes / App Update Modal
   rnModal: document.getElementById('release-notes-modal'),
   rnModeBadge: document.getElementById('rn-mode-badge'),
   rnVersionChip: document.getElementById('rn-version-chip'),
@@ -50,7 +45,6 @@ const elements = {
   appUpdateProgressBar: document.getElementById('app-update-progress-bar'),
   appUpdateProgressStatus: document.getElementById('app-update-progress-status'),
 
-  // Custom In-App Dialog Modal
   customDialogModal: document.getElementById('custom-dialog-modal'),
   customDialogTitle: document.getElementById('custom-dialog-title'),
   customDialogMessage: document.getElementById('custom-dialog-message'),
@@ -58,16 +52,13 @@ const elements = {
   btnCustomDialogCancel: document.getElementById('btn-custom-dialog-cancel'),
   btnCustomDialogConfirm: document.getElementById('btn-custom-dialog-confirm'),
 
-  // Console Log
   logPanel: document.getElementById('log-panel'),
   logOutput: document.getElementById('log-output'),
   btnClearLogs: document.getElementById('btn-clear-logs'),
 
-  // Onglets & Navigation
   navTabs: document.querySelectorAll('.nav-tab'),
   tabPanels: document.querySelectorAll('.tab-panel'),
 
-  // Formulaire Vidéo
   videoUrl: document.getElementById('video-url'),
   videoFormat: document.getElementById('video-format'),
   videoQuality: document.getElementById('video-quality'),
@@ -75,7 +66,6 @@ const elements = {
   btnDownloadVideo: document.getElementById('btn-download-video'),
   videoQueueList: document.getElementById('video-queue-list'),
 
-  // Formulaire Audio
   audioUrl: document.getElementById('audio-url'),
   audioFormat: document.getElementById('audio-format'),
   audioQuality: document.getElementById('audio-quality'),
@@ -85,7 +75,6 @@ const elements = {
   btnDownloadAudio: document.getElementById('btn-download-audio'),
   audioQueueList: document.getElementById('audio-queue-list'),
 
-  // Formulaire Miniature
   thumbUrl: document.getElementById('thumb-url'),
   thumbFormat: document.getElementById('thumb-format'),
   thumbDir: document.getElementById('thumb-dir'),
@@ -95,12 +84,10 @@ const elements = {
   thumbPreviewImg: document.getElementById('thumb-preview-img'),
   thumbInfoTitle: document.getElementById('thumb-info-title'),
 
-  // Onglet Historique
   historySearchInput: document.getElementById('history-search-input'),
-  historyFilterChips: document.querySelectorAll('.history-filter-chips .chip'),
+  historyFilterChips: document.querySelectorAll('.segmented .chip'),
   historyList: document.getElementById('history-list'),
 
-  // Onglet Paramètres
   settingDefaultDir: document.getElementById('setting-default-dir'),
   btnSettingBrowseDir: document.getElementById('btn-setting-browse-dir'),
   settingCleanAccents: document.getElementById('setting-clean-accents'),
@@ -108,12 +95,12 @@ const elements = {
   settingAutoThumbnail: document.getElementById('setting-auto-thumbnail'),
   settingMinimizeTray: document.getElementById('setting-minimize-tray'),
   settingEnableTray: document.getElementById('setting-enable-tray'),
+  settingHideDock: document.getElementById('setting-hide-dock'),
   settingShowConsole: document.getElementById('setting-show-console'),
   btnSettingsClearHistory: document.getElementById('btn-settings-clear-history'),
   btnManualUpdateYtdlp: document.getElementById('btn-manual-update-ytdlp'),
   btnOpenWhatsNew: document.getElementById('btn-open-whats-new'),
 
-  // Modal Playlist / Set / Album
   playlistModal: document.getElementById('playlist-modal'),
   playlistModalTitle: document.getElementById('playlist-modal-title'),
   playlistModalSubtitle: document.getElementById('playlist-modal-subtitle'),
@@ -121,7 +108,6 @@ const elements = {
   btnPlaylistDownloadAll: document.getElementById('btn-playlist-download-all'),
   playlistCountBadge: document.getElementById('playlist-count-badge'),
   btnPlaylistToggleSelect: document.getElementById('btn-playlist-toggle-select'),
-  playlistSelectionContainer: document.getElementById('playlist-selection-container'),
   playlistSearchInput: document.getElementById('playlist-search-input'),
   btnPlaylistSelectAll: document.getElementById('btn-playlist-select-all'),
   btnPlaylistDeselectAll: document.getElementById('btn-playlist-deselect-all'),
@@ -129,12 +115,10 @@ const elements = {
   playlistItemsList: document.getElementById('playlist-items-list'),
   btnPlaylistCancel: document.getElementById('btn-playlist-cancel'),
   btnPlaylistConfirmDownload: document.getElementById('btn-playlist-confirm-download'),
-  btnPlaylistConfirmLabel: document.getElementById('btn-playlist-confirm-label')
+  btnPlaylistConfirmLabel: document.getElementById('btn-playlist-confirm-label'),
 };
 
-// ----------------------------------------------------
-// CONTRÔLES DE FENÊTRE WINDOWS (CHROME SANS BORDURE)
-// ----------------------------------------------------
+// Window controls (Windows only)
 const btnWinMin = document.getElementById('btn-win-min');
 const btnWinMax = document.getElementById('btn-win-max');
 const btnWinClose = document.getElementById('btn-win-close');
@@ -142,10 +126,10 @@ if (btnWinMin) btnWinMin.addEventListener('click', () => window.api.windowMinimi
 if (btnWinMax) btnWinMax.addEventListener('click', () => window.api.windowToggleMaximize());
 if (btnWinClose) btnWinClose.addEventListener('click', () => window.api.windowClose());
 
-// ----------------------------------------------------
-// RELEASE NOTES & NOUVEAUTÉS (PREMIER LANCEMENT & MAJ)
-// ----------------------------------------------------
-let rnMode = 'whats-new'; // 'whats-new' | 'update'
+// --------------------------------------------------
+// RELEASE NOTES
+// --------------------------------------------------
+let rnMode = 'whats-new';
 let pendingAppUpdate = null;
 
 function formatReleaseDate(iso) {
@@ -173,7 +157,7 @@ function showReleaseNotesModal(notes, mode = 'whats-new', updatePayload = null) 
   pendingAppUpdate = updatePayload;
 
   const isUpdate = mode === 'update';
-  elements.rnModeBadge.textContent = isUpdate ? 'MISE À JOUR DISPONIBLE' : 'NOUVEAUTÉS';
+  elements.rnModeBadge.textContent = isUpdate ? 'Mise à jour' : 'Nouveautés';
   elements.rnModeBadge.classList.toggle('update', isUpdate);
   elements.rnVersionChip.textContent = `v${notes.version || (updatePayload && updatePayload.latestVersion) || ''}`;
   elements.rnDate.textContent = formatReleaseDate(notes.date);
@@ -186,32 +170,28 @@ function showReleaseNotesModal(notes, mode = 'whats-new', updatePayload = null) 
     elements.rnHeroWrap.classList.add('hidden');
   }
 
-  elements.rnTitle.textContent = notes.title || (isUpdate ? `FlowDL v${notes.version} est disponible` : `Bienvenue sur FlowDL v${notes.version}`);
+  elements.rnTitle.textContent = notes.title || `FlowDL v${notes.version}`;
   elements.rnSubtitle.textContent = notes.subtitle || '';
   elements.rnSubtitle.classList.toggle('hidden', !notes.subtitle);
 
-  // Highlight cards (with optional images!)
   elements.rnHighlights.innerHTML = '';
   const highlights = Array.isArray(notes.highlights) ? notes.highlights : [];
   highlights.forEach((h) => {
-    const card = document.createElement('div');
-    const hasImg = !!(h.image && h.image.trim());
-    card.className = `rn-highlight-card${hasImg ? ' has-image' : ''}`;
-    const tagCls = ['new', 'perf', 'improved', 'fix'].includes(h.tagType) ? h.tagType : 'new';
-    const iconCls = h.icon || 'fa-solid fa-star';
-    card.innerHTML = `
-      ${hasImg ? `<img src="${escapeHtml(h.image)}" class="rn-highlight-img" alt="${escapeHtml(h.title)}" onError="this.style.display='none'">` : ''}
-      <div class="rn-highlight-top">
-        <span class="rn-highlight-icon"><i class="${escapeHtml(iconCls)}"></i></span>
+    const item = document.createElement('div');
+    const hasImg = Boolean(h.image && h.image.trim());
+    const tagCls = ['new', 'improved', 'fix'].includes(h.tagType) ? h.tagType : 'new';
+    item.className = 'rn-highlight-item';
+    item.innerHTML = `
+      <div class="rn-highlight-head">
         ${h.tag ? `<span class="rn-tag ${tagCls}">${escapeHtml(h.tag)}</span>` : ''}
+        <h4>${escapeHtml(h.title)}</h4>
       </div>
-      <h4>${escapeHtml(h.title)}</h4>
-      <p>${escapeHtml(h.description)}</p>
+      ${h.description ? `<p>${escapeHtml(h.description)}</p>` : ''}
+      ${hasImg ? `<img src="${escapeHtml(h.image)}" class="rn-highlight-img" alt="${escapeHtml(h.title)}" onerror="this.remove()">` : ''}
     `;
-    elements.rnHighlights.appendChild(card);
+    elements.rnHighlights.appendChild(item);
   });
 
-  // Improvements list
   const imps = Array.isArray(notes.improvements) ? notes.improvements : [];
   if (imps.length > 0) {
     elements.rnImprovementsList.innerHTML = imps.map((i) => `<li>${escapeHtml(i)}</li>`).join('');
@@ -220,7 +200,6 @@ function showReleaseNotesModal(notes, mode = 'whats-new', updatePayload = null) 
     elements.rnImprovementsBlock.classList.add('hidden');
   }
 
-  // Fixes list
   const fixes = Array.isArray(notes.fixes) ? notes.fixes : [];
   if (fixes.length > 0) {
     elements.rnFixesList.innerHTML = fixes.map((f) => `<li>${escapeHtml(f)}</li>`).join('');
@@ -231,11 +210,10 @@ function showReleaseNotesModal(notes, mode = 'whats-new', updatePayload = null) 
 
   if (isUpdate) {
     elements.btnRnSecondary.classList.remove('hidden');
-    elements.btnRnSecondary.textContent = 'Plus tard';
     elements.btnRnPrimaryLabel.textContent = `Mettre à jour (v${updatePayload.latestVersion})`;
   } else {
     elements.btnRnSecondary.classList.add('hidden');
-    elements.btnRnPrimaryLabel.textContent = "C'est parti !";
+    elements.btnRnPrimaryLabel.textContent = 'Fermer';
   }
 
   elements.rnModal.classList.remove('hidden');
@@ -252,10 +230,12 @@ async function closeReleaseNotesModal() {
 }
 
 if (elements.btnRnClose) elements.btnRnClose.addEventListener('click', closeReleaseNotesModal);
-if (elements.btnRnSecondary) elements.btnRnSecondary.addEventListener('click', () => {
-  elements.rnModal.classList.add('hidden');
-  pendingAppUpdate = null;
-});
+if (elements.btnRnSecondary) {
+  elements.btnRnSecondary.addEventListener('click', () => {
+    elements.rnModal.classList.add('hidden');
+    pendingAppUpdate = null;
+  });
+}
 if (elements.btnRnPrimary) {
   elements.btnRnPrimary.addEventListener('click', async () => {
     if (rnMode === 'update' && pendingAppUpdate && pendingAppUpdate.downloadUrl) {
@@ -263,14 +243,14 @@ if (elements.btnRnPrimary) {
       elements.rnModal.classList.add('hidden');
       pendingAppUpdate = null;
       elements.appUpdateProgressModal.classList.remove('hidden');
-      elements.appUpdateProgressStatus.innerText = 'Téléchargement de la mise à jour...';
+      elements.appUpdateProgressStatus.innerText = 'Téléchargement...';
       elements.appUpdateProgressBar.style.width = '0%';
       const res = await window.api.downloadAppUpdate({
         downloadUrl: target.downloadUrl,
-        assetName: target.assetName || null
+        assetName: target.assetName || null,
       });
       if (!res.success) {
-        customAlert('Erreur de mise à jour', 'Erreur lors du téléchargement : ' + res.error);
+        customAlert('Erreur', res.error);
         elements.appUpdateProgressModal.classList.add('hidden');
       }
       return;
@@ -286,16 +266,16 @@ if (elements.btnOpenWhatsNew) {
   });
 }
 
-// ----------------------------------------------------
-// SYSTÈME DE DIALOGUES PERSONNALISÉS (IN-APP MODAL)
-// ----------------------------------------------------
+// --------------------------------------------------
+// DIALOGS
+// --------------------------------------------------
 function customAlert(title, message) {
   return new Promise((resolve) => {
     elements.customDialogTitle.innerText = title;
     elements.customDialogMessage.innerText = message;
     elements.customDialogInput.classList.add('hidden');
     elements.btnCustomDialogCancel.classList.add('hidden');
-    elements.btnCustomDialogConfirm.innerText = "D'accord";
+    elements.btnCustomDialogConfirm.innerText = 'OK';
     elements.customDialogModal.classList.remove('hidden');
 
     const onConfirm = () => {
@@ -342,9 +322,21 @@ function customPrompt(title, message, defaultValue = '') {
     elements.customDialogInput.focus();
     elements.customDialogInput.select();
 
-    const onConfirm = () => { const val = elements.customDialogInput.value.trim(); elements.customDialogModal.classList.add('hidden'); cleanup(); resolve(val); };
-    const onCancel = () => { elements.customDialogModal.classList.add('hidden'); cleanup(); resolve(null); };
-    const onKeyDown = (e) => { if (e.key === 'Enter') onConfirm(); if (e.key === 'Escape') onCancel(); };
+    const onConfirm = () => {
+      const val = elements.customDialogInput.value.trim();
+      elements.customDialogModal.classList.add('hidden');
+      cleanup();
+      resolve(val);
+    };
+    const onCancel = () => {
+      elements.customDialogModal.classList.add('hidden');
+      cleanup();
+      resolve(null);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Enter') onConfirm();
+      if (e.key === 'Escape') onCancel();
+    };
     const cleanup = () => {
       elements.btnCustomDialogConfirm.removeEventListener('click', onConfirm);
       elements.btnCustomDialogCancel.removeEventListener('click', onCancel);
@@ -364,8 +356,8 @@ function showConflictModal(fileName) {
     const btnReplace = document.getElementById('btn-conflict-replace');
     const btnKeepBoth = document.getElementById('btn-conflict-keep-both');
     msg.innerHTML = fileName
-      ? `Le fichier <strong>« ${escapeHtml(fileName)} »</strong> existe déjà dans le dossier de destination. Que souhaitez-vous faire ?`
-      : 'Un fichier du même nom existe déjà dans le dossier de destination. Que souhaitez-vous faire ?';
+      ? `<strong>${escapeHtml(fileName)}</strong> existe déjà dans ce dossier.`
+      : 'Un fichier du même nom existe déjà dans ce dossier.';
     modal.classList.remove('hidden');
 
     const cleanup = () => {
@@ -386,18 +378,17 @@ function showConflictModal(fileName) {
 function showPlaylistModal(playlistData) {
   return new Promise((resolve) => {
     const items = playlistData.items || [];
-    elements.playlistModalTitle.innerText = playlistData.playlistTitle || 'Playlist / Album';
-    elements.playlistModalSubtitle.innerText = `${items.length} titre(s) disponible(s)${playlistData.uploader ? ' • Par ' + playlistData.uploader : ''}`;
+    elements.playlistModalTitle.innerText = playlistData.playlistTitle || 'Playlist';
+    elements.playlistModalSubtitle.innerText = `${items.length} titre(s)${playlistData.uploader ? ' · ' + playlistData.uploader : ''}`;
     elements.playlistCountBadge.innerText = items.length;
-    let selectedItemIds = new Set(items.map((i) => i.id));
+    const selectedItemIds = new Set(items.map((i) => i.id));
     elements.playlistSearchInput.value = '';
 
     const updateCountBadge = () => {
       const count = selectedItemIds.size;
-      elements.playlistSelectedCount.innerText = `${count} / ${items.length} sélectionnés`;
-      elements.btnPlaylistConfirmLabel.innerText = count > 0 ? `Télécharger la sélection (${count})` : 'Sélectionnez des titres';
+      elements.playlistSelectedCount.innerText = `${count} / ${items.length}`;
+      elements.btnPlaylistConfirmLabel.innerText = count > 0 ? `Télécharger (${count})` : 'Sélectionnez des titres';
       elements.btnPlaylistConfirmDownload.disabled = count === 0;
-      elements.btnPlaylistConfirmDownload.style.opacity = count === 0 ? '0.5' : '1';
     };
 
     const renderPlaylistItems = () => {
@@ -411,19 +402,19 @@ function showPlaylistModal(playlistData) {
       );
 
       if (filtered.length === 0) {
-        elements.playlistItemsList.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted); font-size: 12px;">Aucun titre ne correspond à votre recherche.</div>';
+        elements.playlistItemsList.innerHTML = '<div style="padding: 20px; text-align: center; color: var(--text-muted); font-size: 12px;">Aucun résultat</div>';
       } else {
         filtered.forEach((item) => {
           const originalIdx = items.findIndex((i) => i.id === item.id) + 1;
           const isChecked = selectedItemIds.has(item.id);
           const row = document.createElement('div');
-          row.className = `playlist-item-row ${isChecked ? 'selected' : ''}`;
+          row.className = `playlist-item-row${isChecked ? ' selected' : ''}`;
           row.innerHTML = `
             <input type="checkbox" class="playlist-item-checkbox" ${isChecked ? 'checked' : ''}>
-            <span class="playlist-item-idx">#${originalIdx}</span>
+            <span class="playlist-item-idx">${originalIdx}</span>
             <div class="playlist-item-info">
               <div class="playlist-item-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</div>
-              <div class="playlist-item-meta">${escapeHtml(item.uploader || playlistData.uploader || 'Artiste')}</div>
+              <div class="playlist-item-meta">${escapeHtml(item.uploader || playlistData.uploader || '')}</div>
             </div>
             ${item.duration ? `<span class="playlist-item-duration">${escapeHtml(item.duration)}</span>` : ''}
           `;
@@ -485,9 +476,9 @@ function showPlaylistModal(playlistData) {
   });
 }
 
-// ----------------------------------------------------
-// INITIALISATION DE L'APPLICATION
-// ----------------------------------------------------
+// --------------------------------------------------
+// INIT
+// --------------------------------------------------
 window.addEventListener('DOMContentLoaded', async () => {
   currentSettings = await window.api.getSettings();
   applySettingsToUI(currentSettings);
@@ -504,14 +495,14 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (res.success) {
       elements.initOverlay.classList.add('hidden');
     } else {
-      elements.initStatusText.innerText = "Erreur d'initialisation : " + res.error;
+      elements.initStatusText.innerText = 'Erreur : ' + res.error;
       elements.initStatusText.style.color = '#f43f5e';
     }
   } else {
     elements.initOverlay.classList.add('hidden');
   }
 
-  let currentVer = '2.0.0';
+  let currentVer = '2.1.0';
   try {
     currentVer = await window.api.getAppVersion();
     const vEl = document.getElementById('settings-app-version');
@@ -522,7 +513,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     console.error(e);
   }
 
-  // First launch of a new version -> show rich "Nouveautés" modal automatically!
   if (currentSettings.lastSeenVersion !== currentVer) {
     try {
       const notes = await window.api.getReleaseNotes();
@@ -534,18 +524,17 @@ window.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  // Background check for newer GitHub releases (with rich Release Notes preview!)
   window.api
     .checkAppUpdate()
     .then((update) => {
       if (update && update.updateAvailable && update.downloadUrl) {
         const notes = update.releaseNotes || {
           version: update.latestVersion,
-          title: `Mise à jour FlowDL v${update.latestVersion}`,
-          subtitle: 'Une nouvelle version est prête à être installée.',
+          title: `FlowDL v${update.latestVersion}`,
+          subtitle: 'Une nouvelle version est disponible.',
           highlights: [],
           improvements: [],
-          fixes: []
+          fixes: [],
         };
         showReleaseNotesModal(notes, 'update', update);
       }
@@ -569,7 +558,8 @@ function applySettingsToUI(settings) {
   elements.settingAutoThumbnail.checked = settings.autoEmbedThumbnail !== false;
   elements.settingMinimizeTray.checked = settings.minimizeToTrayOnClose !== false;
   elements.settingEnableTray.checked = settings.enableTrayIcon !== false;
-  elements.settingShowConsole.checked = !!settings.showConsoleLog;
+  if (elements.settingHideDock) elements.settingHideDock.checked = Boolean(settings.hideDockIconWhenHidden);
+  elements.settingShowConsole.checked = Boolean(settings.showConsoleLog);
   elements.checkEmbedMetadata.checked = settings.autoEmbedMetadata !== false;
   elements.checkEmbedThumbnail.checked = settings.autoEmbedThumbnail !== false;
   elements.logPanel.classList.toggle('collapsed', !settings.showConsoleLog);
@@ -582,6 +572,7 @@ async function saveCurrentSettings() {
   currentSettings.autoEmbedThumbnail = elements.settingAutoThumbnail.checked;
   currentSettings.minimizeToTrayOnClose = elements.settingMinimizeTray.checked;
   currentSettings.enableTrayIcon = elements.settingEnableTray.checked;
+  if (elements.settingHideDock) currentSettings.hideDockIconWhenHidden = elements.settingHideDock.checked;
   currentSettings.showConsoleLog = elements.settingShowConsole.checked;
   elements.logPanel.classList.toggle('collapsed', !currentSettings.showConsoleLog);
   await window.api.saveSettings(currentSettings);
@@ -594,9 +585,9 @@ window.api.onSettingsUpdated((updated) => {
   }
 });
 
-// ----------------------------------------------------
-// NAVIGATION PAR ONGLETS
-// ----------------------------------------------------
+// --------------------------------------------------
+// NAVIGATION
+// --------------------------------------------------
 elements.navTabs.forEach((tab) => {
   tab.addEventListener('click', () => switchTab(tab.getAttribute('data-tab')));
 });
@@ -621,7 +612,7 @@ document.querySelectorAll('.btn-paste-target').forEach((btn) => {
         if (targetId === 'thumb-url') triggerThumbPreview(text.trim());
       }
     } catch (e) {
-      console.error('Erreur presse-papier:', e);
+      console.error(e);
     }
   });
 });
@@ -644,48 +635,60 @@ elements.btnSettingBrowseDir.addEventListener('click', async () => {
   elements.settingAutoThumbnail,
   elements.settingMinimizeTray,
   elements.settingEnableTray,
-  elements.settingShowConsole
+  elements.settingHideDock,
+  elements.settingShowConsole,
 ].filter(Boolean).forEach((toggle) => {
-  toggle.addEventListener('change', () => saveCurrentSettings());
+  toggle.addEventListener('change', () => {
+    if (toggle === elements.settingHideDock && elements.settingHideDock.checked) {
+      elements.settingMinimizeTray.checked = true;
+      elements.settingEnableTray.checked = true;
+    } else if (
+      elements.settingHideDock &&
+      elements.settingHideDock.checked &&
+      (!elements.settingMinimizeTray.checked || !elements.settingEnableTray.checked)
+    ) {
+      elements.settingHideDock.checked = false;
+    }
+    saveCurrentSettings();
+  });
 });
 
 elements.btnSettingsClearHistory.addEventListener('click', async () => {
-  const ok = await customConfirm("Vider l'historique", 'Voulez-vous vraiment effacer définitivement tout votre historique de téléchargement ?');
+  const ok = await customConfirm("Vider l'historique", 'Effacer toute la liste sans supprimer les fichiers ?');
   if (ok) {
     await window.api.clearHistory();
     reloadHistoryUI();
-    customAlert('Historique vidé', 'La liste de votre historique a été effacée avec succès.');
   }
 });
 
-// ----------------------------------------------------
-// DÉTECTION DE PLATEFORME
-// ----------------------------------------------------
+// --------------------------------------------------
+// PLATFORM DETECTION
+// --------------------------------------------------
 function normalizeAndDetectUrl(rawUrl) {
   if (!rawUrl || typeof rawUrl !== 'string') {
-    return { valid: false, url: '', platform: { key: 'invalid', name: 'Lien invalide', icon: 'fa-solid fa-link', color: '#94a3b8' } };
+    return { valid: false, url: '', platform: { key: 'invalid', name: 'Lien invalide', color: '#64748b' } };
   }
   let trimmed = rawUrl.trim();
   if (!trimmed) {
-    return { valid: false, url: '', platform: { key: 'invalid', name: 'Lien invalide', icon: 'fa-solid fa-link', color: '#94a3b8' } };
+    return { valid: false, url: '', platform: { key: 'invalid', name: 'Lien invalide', color: '#64748b' } };
   }
   if (!/^https?:\/\//i.test(trimmed)) trimmed = 'https://' + trimmed;
   try {
     const urlObj = new URL(trimmed);
     const hostLower = urlObj.hostname.toLowerCase();
     const normalizedUrl = `${urlObj.protocol.toLowerCase()}//${hostLower}${urlObj.pathname}${urlObj.search}${urlObj.hash}`;
-    let platform = { key: 'generic', name: 'Plateforme Web', icon: 'fa-solid fa-globe', color: '#3b82f6' };
-    if (/(?:youtube\.com|youtu\.be)/i.test(hostLower)) platform = { key: 'youtube', name: 'YouTube', icon: 'fa-brands fa-youtube', color: '#ff4d4d' };
-    else if (/tiktok\.com/i.test(hostLower)) platform = { key: 'tiktok', name: 'TikTok', icon: 'fa-brands fa-tiktok', color: '#00f2fe' };
-    else if (/twitch\.tv/i.test(hostLower)) platform = { key: 'twitch', name: 'Twitch', icon: 'fa-brands fa-twitch', color: '#a970ff' };
-    else if (/(?:instagram\.com|instagr\.am)/i.test(hostLower)) platform = { key: 'instagram', name: 'Instagram', icon: 'fa-brands fa-instagram', color: '#e1306c' };
-    else if (/soundcloud\.com/i.test(hostLower)) platform = { key: 'soundcloud', name: 'SoundCloud', icon: 'fa-brands fa-soundcloud', color: '#ff5500' };
-    else if (/vimeo\.com/i.test(hostLower)) platform = { key: 'vimeo', name: 'Vimeo', icon: 'fa-brands fa-vimeo', color: '#1ab7ea' };
-    else if (/(?:twitter\.com|x\.com)/i.test(hostLower)) platform = { key: 'twitter', name: 'X / Twitter', icon: 'fa-brands fa-x-twitter', color: '#1da1f2' };
-    else if (/(?:dailymotion\.com|dai\.ly)/i.test(hostLower)) platform = { key: 'dailymotion', name: 'Dailymotion', icon: 'fa-solid fa-video', color: '#60a5fa' };
+    let platform = { key: 'generic', name: 'Lien web', color: '#60a5fa' };
+    if (/(?:youtube\.com|youtu\.be)/i.test(hostLower)) platform = { key: 'youtube', name: 'YouTube', color: '#ef4444' };
+    else if (/tiktok\.com/i.test(hostLower)) platform = { key: 'tiktok', name: 'TikTok', color: '#22d3ee' };
+    else if (/twitch\.tv/i.test(hostLower)) platform = { key: 'twitch', name: 'Twitch', color: '#a78bfa' };
+    else if (/(?:instagram\.com|instagr\.am)/i.test(hostLower)) platform = { key: 'instagram', name: 'Instagram', color: '#f472b6' };
+    else if (/soundcloud\.com/i.test(hostLower)) platform = { key: 'soundcloud', name: 'SoundCloud', color: '#fb923c' };
+    else if (/vimeo\.com/i.test(hostLower)) platform = { key: 'vimeo', name: 'Vimeo', color: '#38bdf8' };
+    else if (/(?:twitter\.com|x\.com)/i.test(hostLower)) platform = { key: 'twitter', name: 'X / Twitter', color: '#94a3b8' };
+    else if (/(?:dailymotion\.com|dai\.ly)/i.test(hostLower)) platform = { key: 'dailymotion', name: 'Dailymotion', color: '#60a5fa' };
     return { valid: true, url: normalizedUrl, rawUrl: trimmed, host: hostLower, platform };
   } catch (_) {
-    return { valid: false, url: trimmed, rawUrl: trimmed, platform: { key: 'invalid', name: 'Lien invalide', icon: 'fa-solid fa-triangle-exclamation', color: '#f43f5e' } };
+    return { valid: false, url: trimmed, rawUrl: trimmed, platform: { key: 'invalid', name: 'Lien invalide', color: '#f43f5e' } };
   }
 }
 
@@ -697,9 +700,9 @@ function updateInputPlatformBadge(inputEl, badgeEl, mode) {
   if (!res.valid) { badgeEl.classList.add('hidden'); return; }
   const p = res.platform;
   let note = '';
-  if (p.key === 'soundcloud' && mode === 'video') note = '<span class="badge-note">(Format audio d\'origine)</span>';
-  else if ((p.key === 'tiktok' || p.key === 'twitch') && mode === 'thumbnail') note = '<span class="badge-note">(Miniature selon disponibilité)</span>';
-  badgeEl.innerHTML = `<i class="${p.icon}" style="color: ${p.color}"></i> <span>${p.name}</span> ${note}`;
+  if (p.key === 'soundcloud' && mode === 'video') note = '<span class="badge-note">Audio uniquement</span>';
+  else if ((p.key === 'tiktok' || p.key === 'twitch') && mode === 'thumbnail') note = '<span class="badge-note">Selon disponibilité</span>';
+  badgeEl.innerHTML = `<span class="platform-dot" style="background:${p.color}"></span><span>${p.name}</span>${note}`;
   badgeEl.classList.remove('hidden');
 }
 
@@ -724,9 +727,9 @@ document.querySelectorAll('.btn-info-platforms').forEach((btn) => btn.addEventLi
 document.getElementById('btn-close-platforms-modal').addEventListener('click', () => platformsModal.classList.add('hidden'));
 document.getElementById('btn-platforms-modal-confirm').addEventListener('click', () => platformsModal.classList.add('hidden'));
 
-// ----------------------------------------------------
-// PARSER INTELLIGENT "TITRE - ARTISTE"
-// ----------------------------------------------------
+// --------------------------------------------------
+// TITLE PARSER & DOWNLOADS
+// --------------------------------------------------
 function extractTrackAndArtist(metadata) {
   const rawTitle = metadata.title || '';
   let artist = metadata.artist || '';
@@ -736,7 +739,7 @@ function extractTrackAndArtist(metadata) {
     .replace(/(?:Official|Officiel|Audio|Video|Vidéo|Lyric|Lyrics|HD|4K|8K|MV|Music Video|Clip|Visualizer|Live|Full Track|Remastered)\s*/gi, '')
     .trim();
   if (!track || !artist || artist.toLowerCase().includes('topic')) {
-    const parts = cleanTitle.split(/\s*[-–—|:]\s*/);
+    const parts = cleanTitle.split(/\s*[-\u2013\u2014|:]\s*/);
     if (parts.length >= 2) {
       artist = parts[0].trim();
       track = parts.slice(1).join(' - ').trim();
@@ -754,24 +757,24 @@ function extractTrackAndArtist(metadata) {
 
 async function startSingleDownload(mode, url, format, quality, destDir, options = {}, trackMetadata = null) {
   const container = mode === 'video' ? elements.videoQueueList : mode === 'audio' ? elements.audioQueueList : elements.thumbQueueList;
-  const taskId = `task_${mode}_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
-  const emptyState = container.querySelector('.queue-empty-state');
+  const taskId = `task_${mode}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const emptyState = container.querySelector('.empty-state');
   if (emptyState) emptyState.classList.add('hidden');
   createTaskCard(mode, taskId, url, container);
   if (trackMetadata) updateTaskCardMetadata(taskId, { title: trackMetadata.title, artist: trackMetadata.uploader });
 
   let conflictAction = 'replace';
-  updateTaskCardStatus(taskId, 'Analyse du titre & doublons...');
+  updateTaskCardStatus(taskId, 'Analyse...');
   const meta = await window.api.getMetadata(url);
   let resolvedThumbUrl = null;
   if (meta && meta.success) {
     if (meta.title) {
       updateTaskCardMetadata(taskId, meta);
-      if (mode === 'audio') attachAISuggestionButton(taskId, meta);
+      if (mode === 'audio') attachSuggestionButton(taskId, meta);
       const check = await window.api.checkExistingFile({ title: meta.title, mode, format, destDir, url });
       if (check && check.exists) {
         const choice = await showConflictModal(check.fileName || `${check.title}.${check.ext}`);
-        if (choice === 'ignore') { updateTaskCardCancelled(taskId, 'Ignoré (Fichier déjà existant)'); return; }
+        if (choice === 'ignore') { updateTaskCardCancelled(taskId, 'Ignoré'); return; }
         conflictAction = choice;
       }
     }
@@ -783,10 +786,10 @@ async function startSingleDownload(mode, url, format, quality, destDir, options 
     taskId, url, mode, format, quality, destDir, conflictAction,
     thumbnailUrl: resolvedThumbUrl,
     embedMetadata: options.embedMetadata,
-    embedThumbnail: options.embedThumbnail
+    embedThumbnail: options.embedThumbnail,
   });
   if (!res.started) {
-    updateTaskCardError(taskId, 'Échec du démarrage');
+    updateTaskCardError(taskId, 'Échec');
   } else {
     const existing = activeTasks.get(taskId) || {};
     activeTasks.set(taskId, { ...existing, id: taskId, url, mode, format, quality, destDir, thumbnail: existing.thumbnail || resolvedThumbUrl });
@@ -798,21 +801,20 @@ async function handleDownloadTrigger(mode, rawUrl, format, quality, destDir, opt
   if (!parsedUrl.valid) return;
   const url = parsedUrl.url;
   if (mode === 'video' && parsedUrl.platform.key === 'soundcloud') {
-    logMsg("[INFO] SoundCloud est une plateforme uniquement audio. FlowDL va en extraire la piste son.");
+    logMsg('[INFO] SoundCloud : extraction audio.');
   }
-  logMsg('[INFO] Analyse du lien et détection de playlist...');
+  logMsg('[INFO] Analyse du lien...');
   const playlistInfo = await window.api.getPlaylistInfo(url);
   if (playlistInfo && playlistInfo.success && playlistInfo.isPlaylist && playlistInfo.items && playlistInfo.items.length > 1) {
     const selectedItems = await showPlaylistModal(playlistInfo);
     if (selectedItems && selectedItems.length > 0) {
-      logMsg(`[SYS] ${selectedItems.length} titre(s) sélectionné(s) dans la playlist.`);
       selectedItems.forEach((item) => startSingleDownload(mode, item.url, format, quality, destDir, options, item));
     }
     return;
   }
   if (playlistInfo && !playlistInfo.success && /privé|private|login|403|401/i.test(playlistInfo.error || '')) {
     elements.updateModal.classList.remove('hidden');
-    logMsg(`[ERR] Impossible d'accéder au lien/playlist : ${playlistInfo.error}`);
+    logMsg(`[ERR] ${playlistInfo.error}`);
     return;
   }
   startSingleDownload(mode, url, format, quality, destDir, options);
@@ -833,7 +835,7 @@ elements.btnDownloadAudio.addEventListener('click', () => {
   audioBadgeEl.classList.add('hidden');
   handleDownloadTrigger('audio', raw, elements.audioFormat.value, elements.audioQuality.value, elements.audioDir.value || currentSettings.downloadDir, {
     embedMetadata: elements.checkEmbedMetadata.checked,
-    embedThumbnail: elements.checkEmbedThumbnail.checked
+    embedThumbnail: elements.checkEmbedThumbnail.checked,
   });
 });
 
@@ -845,13 +847,13 @@ async function triggerThumbPreview(rawUrl) {
   const meta = await window.api.getMetadata(parsed.url);
   if (meta && meta.success && meta.thumbnail) {
     elements.thumbPreviewImg.src = meta.thumbnail;
-    elements.thumbInfoTitle.innerText = meta.title || 'Miniature Haute Définition';
+    elements.thumbInfoTitle.innerText = meta.title || 'Miniature';
     elements.thumbPreviewBox.classList.remove('hidden');
   } else {
     const defaultYt = extractYouTubeThumbnail(parsed.url);
     if (defaultYt) {
       elements.thumbPreviewImg.src = defaultYt;
-      elements.thumbInfoTitle.innerText = 'Aperçu Miniature YouTube';
+      elements.thumbInfoTitle.innerText = 'Aperçu YouTube';
       elements.thumbPreviewBox.classList.remove('hidden');
     }
   }
@@ -867,9 +869,9 @@ elements.btnDownloadThumb.addEventListener('click', () => {
   handleDownloadTrigger('thumbnail', raw, elements.thumbFormat.value, 'best', elements.thumbDir.value || currentSettings.downloadDir);
 });
 
-// ----------------------------------------------------
-// CARTES DE TÉLÉCHARGEMENT
-// ----------------------------------------------------
+// --------------------------------------------------
+// TASK CARDS
+// --------------------------------------------------
 function createTaskCard(mode, taskId, url, container) {
   const initialThumb = extractYouTubeThumbnail(url);
   activeTasks.set(taskId, { id: taskId, url, mode, status: 'downloading', thumbnail: initialThumb });
@@ -877,40 +879,40 @@ function createTaskCard(mode, taskId, url, container) {
   card.className = 'download-item';
   card.id = taskId;
   const thumbInner = initialThumb
-    ? `<img src="${escapeHtml(initialThumb)}" class="item-thumb" alt="Vignette" onError="this.src='icone.png'">`
-    : '<i class="fa-solid fa-spinner fa-spin" style="font-size: 16px; opacity: 0.5"></i>';
+    ? `<img src="${escapeHtml(initialThumb)}" class="item-thumb" alt="" onerror="this.src='icone.png'">`
+    : '<div class="spinner" style="width:16px;height:16px;border-width:2px;margin:0"></div>';
   card.innerHTML = `
-    <div class="item-thumb-container">${thumbInner}</div>
+    <div class="item-thumb-wrap">${thumbInner}</div>
     <div class="item-details">
       <div class="item-title-row">
         <div class="item-title" title="${escapeHtml(url)}">${escapeHtml(url)}</div>
-        <button class="btn-cancel-task" title="Annuler le téléchargement en cours"><i class="fa-solid fa-ban"></i> <span>Annuler</span></button>
-        <button class="btn-hide-queue" title="Masquer de la file"><i class="fa-solid fa-xmark"></i></button>
+        <button class="btn-cancel-task" title="Annuler" type="button">Annuler</button>
+        <button class="btn-hide-queue" title="Retirer" aria-label="Retirer" type="button">${svgIcon('x')}</button>
       </div>
-      <div class="item-status-row"><span class="item-status">Analyse du média...</span><span class="item-percent">0%</span></div>
-      <div class="item-progress-bar-container"><div class="item-progress-bar"></div></div>
-      <div class="item-meta-info"><span class="meta-speed">-</span><span class="meta-eta">-</span></div>
-      <div class="ai-suggestion-slot"></div>
+      <div class="item-status-row"><span class="item-status">Analyse...</span><span class="item-percent">0%</span></div>
+      <div class="item-progress-track"><div class="item-progress-bar"></div></div>
+      <div class="item-meta"><span class="meta-speed"></span><span class="meta-eta"></span></div>
+      <div class="suggestion-slot"></div>
     </div>
   `;
   card.querySelector('.btn-cancel-task').addEventListener('click', async () => {
     const task = activeTasks.get(taskId);
     if (task) task.status = 'cancelled';
-    updateTaskCardCancelled(taskId, 'Annulation en cours...');
+    updateTaskCardCancelled(taskId, 'Annulation...');
     await window.api.cancelDownload(taskId);
   });
   card.querySelector('.btn-hide-queue').addEventListener('click', async () => {
     const task = activeTasks.get(taskId);
     if (task && task.status === 'downloading') await window.api.cancelDownload(taskId);
     card.style.opacity = '0';
-    card.style.transform = 'scale(0.95)';
+    card.style.transform = 'translateY(-4px)';
     setTimeout(() => {
       card.remove();
       if (container.querySelectorAll('.download-item').length === 0) {
-        const emptyState = container.querySelector('.queue-empty-state');
+        const emptyState = container.querySelector('.empty-state');
         if (emptyState) emptyState.classList.remove('hidden');
       }
-    }, 200);
+    }, 180);
   });
   container.insertBefore(card, container.firstChild);
 }
@@ -926,7 +928,9 @@ function updateTaskCardMetadata(taskId, metadata) {
   if (metadata.track) task.track = metadata.track;
   activeTasks.set(taskId, task);
   const thumbUrl = task.thumbnail || extractYouTubeThumbnail(task.url);
-  if (thumbUrl) card.querySelector('.item-thumb-container').innerHTML = `<img src="${escapeHtml(thumbUrl)}" class="item-thumb" alt="Vignette" onError="this.src='icone.png'">`;
+  if (thumbUrl) {
+    card.querySelector('.item-thumb-wrap').innerHTML = `<img src="${escapeHtml(thumbUrl)}" class="item-thumb" alt="" onerror="this.src='icone.png'">`;
+  }
   if (metadata.title) {
     const titleEl = card.querySelector('.item-title');
     titleEl.innerText = metadata.title;
@@ -934,20 +938,21 @@ function updateTaskCardMetadata(taskId, metadata) {
   }
 }
 
-function attachAISuggestionButton(taskId, metadata) {
+function attachSuggestionButton(taskId, metadata) {
   const card = document.getElementById(taskId);
   if (!card) return;
-  const slot = card.querySelector('.ai-suggestion-slot');
+  const slot = card.querySelector('.suggestion-slot');
   if (!slot || slot.children.length > 0) return;
   const parsed = extractTrackAndArtist(metadata);
   if (!parsed.suggestedTitle) return;
-  const aiBtn = document.createElement('button');
-  aiBtn.className = 'btn-ai-suggest';
-  aiBtn.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles"></i> Renommer "${escapeHtml(parsed.suggestedTitle)}"`;
-  aiBtn.addEventListener('click', async () => {
+  const btn = document.createElement('button');
+  btn.className = 'btn-suggest-rename';
+  btn.type = 'button';
+  btn.innerHTML = `${svgIcon('edit')}<span>Renommer : ${escapeHtml(parsed.suggestedTitle)}</span>`;
+  btn.addEventListener('click', async () => {
     const task = activeTasks.get(taskId);
     if (!task || !task.filePath) {
-      customAlert('Téléchargement en cours', 'Veuillez attendre la fin du téléchargement pour appliquer le renommage.');
+      customAlert('En cours', 'Attendez la fin du téléchargement pour renommer.');
       return;
     }
     const res = await window.api.renameFile({ oldPath: task.filePath, newName: parsed.suggestedTitle });
@@ -958,15 +963,19 @@ function attachAISuggestionButton(taskId, metadata) {
       const titleEl = card.querySelector('.item-title');
       titleEl.innerText = res.newName;
       titleEl.title = res.newName;
-      aiBtn.innerHTML = `<i class="fa-solid fa-check"></i> Renommé : "${escapeHtml(res.newName)}"`;
-      aiBtn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
-      await window.api.addHistoryItem({ id: taskId, title: res.newName, url: task.url, filePath: res.newPath, mode: task.mode, format: task.format, quality: task.quality, thumbnail: task.thumbnail || extractYouTubeThumbnail(task.url) });
+      btn.classList.add('done');
+      btn.innerHTML = `${svgIcon('check')}<span>${escapeHtml(res.newName)}</span>`;
+      await window.api.addHistoryItem({
+        id: taskId, title: res.newName, url: task.url, filePath: res.newPath,
+        mode: task.mode, format: task.format, quality: task.quality,
+        thumbnail: task.thumbnail || extractYouTubeThumbnail(task.url),
+      });
       reloadHistoryUI();
     } else {
-      customAlert('Erreur de renommage', res.error);
+      customAlert('Erreur', res.error);
     }
   });
-  slot.appendChild(aiBtn);
+  slot.appendChild(btn);
 }
 
 function updateTaskCardStatus(taskId, txt) {
@@ -974,17 +983,20 @@ function updateTaskCardStatus(taskId, txt) {
   if (el) el.innerText = txt;
 }
 
-function updateTaskCardCancelled(taskId, msg = "Annulé par l'utilisateur") {
+function updateTaskCardCancelled(taskId, msg = 'Annulé') {
   const card = document.getElementById(taskId);
   if (!card) return;
   const task = activeTasks.get(taskId);
   if (task) task.status = 'cancelled';
   const s = card.querySelector('.item-status');
-  s.innerText = msg; s.style.color = '#f59e0b';
+  s.innerText = msg;
+  s.style.color = '#fbbf24';
   card.querySelector('.item-percent').innerText = '';
   const pb = card.querySelector('.item-progress-bar');
-  pb.style.width = '100%'; pb.className = 'item-progress-bar cancelled';
-  const bc = card.querySelector('.btn-cancel-task'); if (bc) bc.style.display = 'none';
+  pb.style.width = '100%';
+  pb.className = 'item-progress-bar cancelled';
+  const bc = card.querySelector('.btn-cancel-task');
+  if (bc) bc.style.display = 'none';
   card.querySelector('.meta-speed').innerText = '';
   card.querySelector('.meta-eta').innerText = '';
 }
@@ -995,18 +1007,23 @@ function updateTaskCardError(taskId, msg) {
   const task = activeTasks.get(taskId);
   if (task) task.status = 'failed';
   const s = card.querySelector('.item-status');
-  s.innerText = msg || 'Échoué'; s.style.color = '#f43f5e';
+  s.innerText = msg || 'Échec';
+  s.style.color = '#f43f5e';
   const pb = card.querySelector('.item-progress-bar');
-  pb.style.width = '100%'; pb.className = 'item-progress-bar error';
-  const bc = card.querySelector('.btn-cancel-task'); if (bc) bc.style.display = 'none';
+  pb.style.width = '100%';
+  pb.className = 'item-progress-bar error';
+  const bc = card.querySelector('.btn-cancel-task');
+  if (bc) bc.style.display = 'none';
 }
 
 function makeTaskCardInteractive(taskId, filePath) {
   const card = document.getElementById(taskId);
   if (!card) return;
-  const bc = card.querySelector('.btn-cancel-task'); if (bc) bc.style.display = 'none';
+  const bc = card.querySelector('.btn-cancel-task');
+  if (bc) bc.style.display = 'none';
   const task = activeTasks.get(taskId) || {};
-  task.status = 'finished'; task.filePath = filePath;
+  task.status = 'finished';
+  task.filePath = filePath;
   if (!task.thumbnail) task.thumbnail = extractYouTubeThumbnail(task.url);
   activeTasks.set(taskId, task);
   if (card.querySelector('.item-actions')) return;
@@ -1014,9 +1031,9 @@ function makeTaskCardInteractive(taskId, filePath) {
   const actionsRow = document.createElement('div');
   actionsRow.className = 'item-actions';
   actionsRow.innerHTML = `
-    <button class="btn-action btn-open" title="Ouvrir le fichier"><i class="fa-solid fa-play"></i><span>Ouvrir</span></button>
-    <button class="btn-action btn-show-folder" title="Afficher dans le dossier"><i class="fa-solid fa-folder-open"></i><span>Dossier</span></button>
-    <button class="btn-action btn-rename" title="Renommer"><i class="fa-solid fa-pen"></i><span>Renommer</span></button>
+    <button class="btn-action btn-open" type="button">${svgIcon('play')}<span>Ouvrir</span></button>
+    <button class="btn-action btn-show-folder" type="button">${svgIcon('folder')}<span>Dossier</span></button>
+    <button class="btn-action btn-rename" type="button">${svgIcon('edit')}<span>Renommer</span></button>
   `;
   actionsRow.querySelector('.btn-open').addEventListener('click', async () => {
     const res = await window.api.openFile(activeTasks.get(taskId).filePath);
@@ -1028,28 +1045,37 @@ function makeTaskCardInteractive(taskId, filePath) {
   });
   actionsRow.querySelector('.btn-rename').addEventListener('click', async () => {
     const t = activeTasks.get(taskId);
-    const newName = await customPrompt('Renommer le fichier', 'Entrez le nouveau nom de fichier :', titleEl.innerText);
+    const newName = await customPrompt('Renommer', 'Nouveau nom du fichier :', titleEl.innerText);
     if (newName && newName.trim()) {
       const res = await window.api.renameFile({ oldPath: t.filePath, newName: newName.trim() });
       if (res.success) {
-        t.filePath = res.newPath; t.title = res.newName; activeTasks.set(taskId, t);
-        titleEl.innerText = res.newName; titleEl.title = res.newName;
-        await window.api.addHistoryItem({ id: taskId, title: res.newName, url: t.url, filePath: res.newPath, mode: t.mode, format: t.format, quality: t.quality, thumbnail: t.thumbnail || extractYouTubeThumbnail(t.url) });
+        t.filePath = res.newPath;
+        t.title = res.newName;
+        activeTasks.set(taskId, t);
+        titleEl.innerText = res.newName;
+        titleEl.title = res.newName;
+        await window.api.addHistoryItem({
+          id: taskId, title: res.newName, url: t.url, filePath: res.newPath,
+          mode: t.mode, format: t.format, quality: t.quality,
+          thumbnail: t.thumbnail || extractYouTubeThumbnail(t.url),
+        });
         reloadHistoryUI();
-      } else customAlert('Erreur renommage', res.error);
+      } else {
+        customAlert('Erreur', res.error);
+      }
     }
   });
   card.querySelector('.item-details').appendChild(actionsRow);
   window.api.addHistoryItem({
     id: taskId, title: task.title || titleEl.innerText, url: task.url, filePath,
     mode: task.mode || 'video', format: task.format, quality: task.quality,
-    thumbnail: task.thumbnail || extractYouTubeThumbnail(task.url)
+    thumbnail: task.thumbnail || extractYouTubeThumbnail(task.url),
   }).then(() => reloadHistoryUI());
 }
 
-// ----------------------------------------------------
-// ÉVÉNEMENTS BACKEND
-// ----------------------------------------------------
+// --------------------------------------------------
+// BACKEND EVENTS
+// --------------------------------------------------
 window.api.onDownloadProgress(({ taskId, percent, speed, eta, status }) => {
   const card = document.getElementById(taskId);
   if (!card) return;
@@ -1067,26 +1093,33 @@ window.api.onDownloadStatus(({ taskId, success, cancelled, error, needsUpdate, f
   if (!card) return;
   if (cancelled) { updateTaskCardCancelled(taskId); return; }
   if (success) {
-    card.querySelector('.item-status').innerText = 'Terminé';
-    card.querySelector('.item-status').style.color = '#10b981';
+    const s = card.querySelector('.item-status');
+    s.innerText = 'Terminé';
+    s.style.color = '#34d399';
     card.querySelector('.item-percent').innerText = '100%';
     const pb = card.querySelector('.item-progress-bar');
-    pb.style.width = '100%'; pb.className = 'item-progress-bar finished';
+    pb.style.width = '100%';
+    pb.className = 'item-progress-bar finished';
     card.querySelector('.meta-speed').innerText = '';
     card.querySelector('.meta-eta').innerText = '';
     makeTaskCardInteractive(taskId, filePath);
   } else {
-    updateTaskCardError(taskId, error || 'Échoué');
+    updateTaskCardError(taskId, error || 'Échec');
     if (needsUpdate) elements.updateModal.classList.remove('hidden');
   }
 });
 
 window.api.onDownloadRawLog(({ taskId, log }) => logMsg(`[${taskId}] ${String(log).trim()}`));
-window.api.onTrayDownloadUrl((url) => { switchTab('tab-video'); elements.videoUrl.value = url; elements.videoUrl.focus(); });
+window.api.onTrayDownloadUrl((url) => {
+  switchTab('tab-video');
+  elements.videoUrl.value = url;
+  elements.videoUrl.focus();
+  updateInputPlatformBadge(elements.videoUrl, videoBadgeEl, 'video');
+});
 
-// ----------------------------------------------------
-// HISTORIQUE
-// ----------------------------------------------------
+// --------------------------------------------------
+// HISTORY
+// --------------------------------------------------
 async function reloadHistoryUI() {
   appHistory = await window.api.getHistory();
   renderHistoryList();
@@ -1097,53 +1130,59 @@ function renderHistoryList() {
   elements.historyList.innerHTML = '';
   const filtered = appHistory.filter((item) => {
     const matchesFilter = activeHistoryFilter === 'all' || item.mode === activeHistoryFilter;
-    const matchesSearch = !searchQuery || (item.title && item.title.toLowerCase().includes(searchQuery)) || (item.url && item.url.toLowerCase().includes(searchQuery));
+    const matchesSearch = !searchQuery ||
+      (item.title && item.title.toLowerCase().includes(searchQuery)) ||
+      (item.url && item.url.toLowerCase().includes(searchQuery));
     return matchesFilter && matchesSearch;
   });
   if (filtered.length === 0) {
-    elements.historyList.innerHTML = '<div class="queue-empty-state"><i class="fa-solid fa-clock-rotate-left empty-icon"></i><p>Aucun téléchargement trouvé</p></div>';
+    elements.historyList.innerHTML = `<div class="empty-state">${svgIcon('history', 'empty-icon')}<p>Historique vide</p></div>`;
     return;
   }
   filtered.forEach((item) => {
-    const card = document.createElement('div');
-    card.className = 'history-card';
-    const fileStatusTag = item.fileExists
-      ? '<span class="status-tag exists"><i class="fa-solid fa-circle-check"></i> Fichier présent</span>'
-      : '<span class="status-tag missing"><i class="fa-solid fa-circle-exclamation"></i> Fichier supprimé / déplacé</span>';
-    const thumbSrc = item.thumbnail && item.thumbnail !== 'icone.png' ? item.thumbnail : extractYouTubeThumbnail(item.url) || 'icone.png';
-    card.innerHTML = `
-      <img src="${escapeHtml(thumbSrc)}" class="history-thumb" alt="Vignette" onError="if(this.src!=='icone.png') this.src='icone.png';">
-      <div class="history-main-info">
+    const row = document.createElement('div');
+    row.className = 'history-row';
+    const modeLabel = item.mode === 'audio' ? 'Audio' : item.mode === 'thumbnail' ? 'Miniature' : 'Vidéo';
+    const fmt = item.format ? ` · ${item.format.toUpperCase()}` : '';
+    const statusHtml = item.fileExists
+      ? '<span class="status-dot exists">Présent</span>'
+      : '<span class="status-dot missing">Introuvable</span>';
+    const thumbSrc = item.thumbnail && item.thumbnail !== 'icone.png'
+      ? item.thumbnail
+      : extractYouTubeThumbnail(item.url) || 'icone.png';
+    row.innerHTML = `
+      <img src="${escapeHtml(thumbSrc)}" class="history-thumb" alt="" onerror="if(this.src!=='icone.png') this.src='icone.png';">
+      <div class="history-info">
         <div class="history-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</div>
-        <div class="history-sub-info"><span>[${escapeHtml((item.mode || 'média').toUpperCase())}] ${escapeHtml((item.format || '').toUpperCase())}</span>${fileStatusTag}</div>
+        <div class="history-meta"><span>${escapeHtml(modeLabel + fmt)}</span>${statusHtml}</div>
       </div>
       <div class="history-actions">
-        <button class="btn-action btn-redownload" title="Retélécharger"><i class="fa-solid fa-rotate"></i></button>
-        <button class="btn-action btn-open-history" ${!item.fileExists ? 'disabled style="opacity:0.4"' : ''} title="Ouvrir"><i class="fa-solid fa-play"></i></button>
-        <button class="btn-action btn-folder-history" ${!item.fileExists ? 'disabled style="opacity:0.4"' : ''} title="Afficher dans le dossier"><i class="fa-solid fa-folder-open"></i></button>
-        <button class="btn-action btn-delete-history" title="Supprimer de l'historique"><i class="fa-solid fa-xmark"></i></button>
+        <button class="btn-action btn-redownload" title="Retélécharger" aria-label="Retélécharger" type="button">${svgIcon('refresh')}</button>
+        <button class="btn-action btn-open-history" ${!item.fileExists ? 'disabled' : ''} title="Ouvrir" aria-label="Ouvrir" type="button">${svgIcon('play')}</button>
+        <button class="btn-action btn-folder-history" ${!item.fileExists ? 'disabled' : ''} title="Afficher dans le dossier" aria-label="Afficher dans le dossier" type="button">${svgIcon('folder')}</button>
+        <button class="btn-action btn-delete-history" title="Supprimer" aria-label="Supprimer" type="button">${svgIcon('x')}</button>
       </div>
     `;
-    card.querySelector('.btn-redownload').addEventListener('click', () => {
+    row.querySelector('.btn-redownload').addEventListener('click', () => {
       if (item.mode === 'audio') { switchTab('tab-audio'); elements.audioUrl.value = item.url; elements.btnDownloadAudio.click(); }
       else if (item.mode === 'thumbnail') { switchTab('tab-thumbnail'); elements.thumbUrl.value = item.url; elements.btnDownloadThumb.click(); }
       else { switchTab('tab-video'); elements.videoUrl.value = item.url; elements.btnDownloadVideo.click(); }
     });
     if (item.fileExists) {
-      card.querySelector('.btn-open-history').addEventListener('click', async () => {
+      row.querySelector('.btn-open-history').addEventListener('click', async () => {
         const res = await window.api.openFile(item.filePath);
-        if (!res.success) customAlert('Erreur ouverture', res.error);
+        if (!res.success) customAlert('Erreur', res.error);
       });
-      card.querySelector('.btn-folder-history').addEventListener('click', async () => {
+      row.querySelector('.btn-folder-history').addEventListener('click', async () => {
         const res = await window.api.showInFolder(item.filePath);
-        if (!res.success) customAlert('Erreur dossier', res.error);
+        if (!res.success) customAlert('Erreur', res.error);
       });
     }
-    card.querySelector('.btn-delete-history').addEventListener('click', async () => {
+    row.querySelector('.btn-delete-history').addEventListener('click', async () => {
       await window.api.removeHistoryItem(item.id);
       reloadHistoryUI();
     });
-    elements.historyList.appendChild(card);
+    elements.historyList.appendChild(row);
   });
 }
 
@@ -1157,9 +1196,9 @@ elements.historyFilterChips.forEach((chip) => {
   });
 });
 
-// ----------------------------------------------------
-// LOGS & MISES À JOUR
-// ----------------------------------------------------
+// --------------------------------------------------
+// LOGS & UPDATES
+// --------------------------------------------------
 function logMsg(text) {
   if (!text) return;
   const div = document.createElement('div');
@@ -1172,18 +1211,18 @@ elements.btnClearLogs.addEventListener('click', () => { elements.logOutput.inner
 async function triggerYtdlpUpdate() {
   elements.updateModal.classList.add('hidden');
   elements.updateProgressModal.classList.remove('hidden');
-  elements.updateModalTitle.innerText = 'Mise à jour de yt-dlp';
-  elements.updateModalStatus.innerText = 'Téléchargement de la dernière version...';
+  elements.updateModalTitle.innerText = 'Mise à jour...';
+  elements.updateModalStatus.innerText = 'Téléchargement...';
   elements.updateProgressBar.style.width = '0%';
   const res = await window.api.updateYtdlp();
   if (res.success) {
-    elements.updateModalStatus.innerText = 'Mise à jour réussie !';
+    elements.updateModalStatus.innerText = 'Terminé';
     elements.updateProgressBar.style.width = '100%';
-    setTimeout(() => elements.updateProgressModal.classList.add('hidden'), 1500);
+    setTimeout(() => elements.updateProgressModal.classList.add('hidden'), 1200);
   } else {
-    elements.updateModalTitle.innerText = 'Échec de la mise à jour';
-    elements.updateModalStatus.innerText = 'Erreur : ' + res.error;
-    setTimeout(() => elements.updateProgressModal.classList.add('hidden'), 3500);
+    elements.updateModalTitle.innerText = 'Échec';
+    elements.updateModalStatus.innerText = res.error;
+    setTimeout(() => elements.updateProgressModal.classList.add('hidden'), 3000);
   }
 }
 
@@ -1208,28 +1247,28 @@ const btnCheckUpdateSettings = document.getElementById('btn-check-app-update-set
 if (btnCheckUpdateSettings) {
   btnCheckUpdateSettings.addEventListener('click', async () => {
     btnCheckUpdateSettings.disabled = true;
-    btnCheckUpdateSettings.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Vérification...</span>';
+    btnCheckUpdateSettings.innerHTML = '<span>Vérification...</span>';
     try {
       const currentVer = await window.api.getAppVersion();
       const update = await window.api.checkAppUpdate();
       if (update && update.updateAvailable && update.downloadUrl) {
         const notes = update.releaseNotes || {
           version: update.latestVersion,
-          title: `Mise à jour FlowDL v${update.latestVersion}`,
-          subtitle: 'Une nouvelle version est disponible sur GitHub.',
+          title: `FlowDL v${update.latestVersion}`,
+          subtitle: 'Une nouvelle version est disponible.',
           highlights: [],
           improvements: [],
-          fixes: []
+          fixes: [],
         };
         showReleaseNotesModal(notes, 'update', update);
       } else {
-        customAlert('Mise à jour', `FlowDL est à jour ! Vous utilisez la dernière version disponible (v${currentVer}).`);
+        customAlert('Mise à jour', `FlowDL est à jour (v${currentVer}).`);
       }
     } catch (e) {
-      customAlert('Mise à jour', 'Impossible de vérifier les mises à jour : ' + e.message);
+      customAlert('Erreur', 'Vérification impossible : ' + e.message);
     } finally {
       btnCheckUpdateSettings.disabled = false;
-      btnCheckUpdateSettings.innerHTML = '<i class="fa-solid fa-cloud-arrow-down"></i> <span>Vérifier les mises à jour</span>';
+      btnCheckUpdateSettings.innerHTML = `${svgIcon('cloud-dl')}<span>Vérifier</span>`;
     }
   });
 }

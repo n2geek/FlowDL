@@ -162,7 +162,7 @@ jobs:
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
         run: |
           if [[ -z "${APPLE_CERTIFICATE}" ]]; then
-            echo "No APPLE_CERTIFICATE secret configured — skipping keychain import (ad-hoc signing will be used)."
+            echo "No APPLE_CERTIFICATE secret configured: skipping keychain import (ad-hoc signing will be used)."
             exit 0
           fi
           KEYCHAIN_PATH=$RUNNER_TEMP/build.keychain-db

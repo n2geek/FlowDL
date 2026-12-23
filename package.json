@@ -1,58 +1,37 @@
 {
   "name": "flowdl",
-  "version": "2.0.0",
-  "description": "Un téléchargeur média moderne et ultra-rapide basé sur yt-dlp",
+  "version": "2.1.0",
+  "description": "Téléchargeur vidéo, audio et miniature pour macOS et Windows.",
   "license": "MIT",
   "releaseNotes": {
-    "title": "FlowDL 2.0 — Nouveau moteur natif & arrivée sur macOS",
-    "subtitle": "Votre interface habituelle à l'identique, propulsée par un tout nouveau cœur natif beaucoup plus léger, rapide et enfin disponible sur Mac.",
-    "date": "2026-12-22",
-    "heroImage": "assets/release/v2-hero.png",
+    "title": "Nouveau design plus sobre",
+    "subtitle": "Interface repensée, navigation centrée et mode discret sur macOS.",
+    "date": "2026-12-23",
+    "heroImage": "assets/release/v2.1-app.png",
     "highlights": [
       {
-        "tag": "Nouveau",
+        "tag": "Design",
         "tagType": "new",
-        "icon": "fa-brands fa-apple",
-        "title": "FlowDL débarque sur macOS (Apple Silicon & Intel)",
-        "description": "Builds natifs dédiés pour Mac M1/M2/M3/M4 (ARM64) et Mac Intel (x86_64), avec téléchargement automatique du binaire FFmpeg correspondant à votre puce, icône barre de menu monochrome et ouverture dans le Finder.",
-        "image": "assets/release/v2-macos.png"
-      },
-      {
-        "tag": "Performance",
-        "tagType": "perf",
-        "icon": "fa-solid fa-bolt",
-        "title": "Cœur entièrement réécrit & zéro Electron",
-        "description": "Abandon complet de Chromium et Node.js au profit d'un moteur natif sécurisé (TLS système), ultra-réactif et nettement plus économe en mémoire comme en espace disque.",
+        "icon": "sparkles",
+        "title": "Interface épurée",
+        "description": "Police Poppins, navigation centrée et boutons macOS alignés.",
         "image": ""
       },
       {
-        "tag": "Nouveau",
-        "tagType": "new",
-        "icon": "fa-solid fa-wand-magic-sparkles",
-        "title": "Notes de version visuelles intégrées",
-        "description": "À chaque mise à jour proposée ou au premier démarrage d'une nouvelle version, découvrez clairement les nouveautés, améliorations et images associées directement dans l'application.",
-        "image": ""
-      },
-      {
-        "tag": "Simplifié",
+        "tag": "macOS",
         "tagType": "improved",
-        "icon": "fa-solid fa-unlock",
-        "title": "Accès direct sans compte",
-        "description": "Le système de connexion obligatoire a été supprimé partout (application et site). Ouvrez FlowDL et téléchargez instantanément, sans inscription ni serveur tiers.",
-        "image": ""
+        "icon": "eye-off",
+        "title": "Masquer du Dock",
+        "description": "FlowDL reste ouvert dans la barre des menus sans apparaître dans le Dock.",
+        "image": "assets/release/v2.1-settings.png"
       }
     ],
     "improvements": [
-      "Reprise automatique de vos paramètres et de votre historique depuis la version 1.x.",
-      "Aucune fenêtre noire console lors des téléchargements sous Windows.",
-      "Arrêt propre de toute l'arborescence yt-dlp / FFmpeg lors de l'annulation ou de la fermeture.",
-      "Retrait automatique de la quarantaine macOS sur yt-dlp et FFmpeg après téléchargement.",
-      "Builds, checksums SHA-256 et publications entièrement automatisés via GitHub Actions."
+      "Marge gauche retirée automatiquement en plein écran sur macOS.",
+      "Textes raccourcis et écrans plus lisibles."
     ],
     "fixes": [
-      "Correction du téléchargement FFmpeg sur macOS Apple Silicon (la v1 récupérait encore la version Intel x86_64).",
-      "Correction de la vérification TLS qui était précédemment désactivée globalement.",
-      "Correction de la sélection automatique du bon installateur lors des mises à jour (Windows .exe, macOS arm64.dmg ou x64.dmg)."
+      "Positionnement des boutons de fenêtre sur macOS."
     ]
   }
 }

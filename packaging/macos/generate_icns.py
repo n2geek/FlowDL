@@ -10,7 +10,7 @@ from pathlib import Path
 
 from PIL import Image
 
-# (icon_type, pixel_size) — modern PNG-based ICNS chunks supported on macOS 10.7+
+# (icon_type, pixel_size): modern PNG-based ICNS chunks supported on macOS 10.7+
 ICNS_ENTRIES = [
     (b"icp4", 16),
     (b"icp5", 32),
