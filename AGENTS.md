@@ -38,7 +38,7 @@ git push origin refs/tags/vX.Y.Z
 Toujours pousser uniquement le nouveau tag (`refs/tags/vX.Y.Z`), jamais `--tags`.
 
 ## Notes CI/CD
-- macOS Intel (`x86_64-apple-darwin`) est figé sur la dernière version stable `v2.2.1` ; `ci.yml` et `release.yml` compilent uniquement `aarch64-apple-darwin` (natif Apple Silicon sur `macos-15`, sans cross-compilation ni dépréciation Intel) avec `MACOSX_DEPLOYMENT_TARGET=12.0` et `x86_64-pc-windows-msvc`.
+- macOS Intel (`x86_64-apple-darwin`) est figé sur la dernière version stable `v2.2.1` ; `ci.yml` et `release.yml` compilent uniquement `aarch64-apple-darwin` (natif Apple Silicon sur `macos-26`, sans cross-compilation ni dépréciation Intel) avec `MACOSX_DEPLOYMENT_TARGET=12.0` et `x86_64-pc-windows-msvc`.
 - `ci.yml` et `release.yml` partagent le même cache Cargo release (`shared-key: flowdl-<target>`, sauvegardé uniquement sur `main`) : `ci.yml` réchauffe le cache release sur `main` et `release.yml` le réutilise directement sur les tags `v*` sans recompiler toutes les dépendances ni perdre de temps en sauvegarde sur tag.
 - Les tests unitaires Rust s'exécutent en profil `--release --lib` sur Windows (le binaire ARM64 ne s'exécute pas sur le runner Intel).
 - `ci.yml` ignore les modifications dans `website/**`, `docs/**`, `README.md` et `AGENTS.md`.
