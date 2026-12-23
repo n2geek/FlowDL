@@ -142,19 +142,54 @@ function setupScrollytelling() {
   const fill = document.getElementById('story-rail-fill');
   if (steps.length === 0 || imgs.length === 0) return;
 
-  let activeIdx = 0;
+  let activeIdx = -1;
+  let ticking = false;
 
   function setActiveStep(idx) {
     const safeIdx = Math.max(0, Math.min(steps.length - 1, idx));
-    if (safeIdx === activeIdx && imgs[safeIdx]?.classList.contains('is-active')) return;
+    if (safeIdx === activeIdx) return;
     activeIdx = safeIdx;
-
     steps.forEach((s, i) => s.classList.toggle('is-active', i === safeIdx));
     imgs.forEach((img, i) => img.classList.toggle('is-active', i === safeIdx));
     dots.forEach((d, i) => d.classList.toggle('is-active', i === safeIdx));
-    if (fill) {
-      const pct = steps.length > 1 ? (safeIdx / (steps.length - 1)) * 100 : 100;
-      fill.style.width = `${pct}%`;
+  }
+
+  // Deterministic viewport-center tracking: zero flicker, zero dead zones on any screen height.
+  function updateFromScroll() {
+    ticking = false;
+    if (window.innerWidth <= 960) return;
+
+    const mid = window.innerHeight * 0.48;
+    let bestIdx = 0;
+    let bestDist = Infinity;
+
+    const centers = steps.map((step) => {
+      const r = step.getBoundingClientRect();
+      return r.top + r.height * 0.5;
+    });
+
+    centers.forEach((c, i) => {
+      const dist = Math.abs(c - mid);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = i;
+      }
+    });
+    setActiveStep(bestIdx);
+
+    if (fill && centers.length > 1) {
+      const first = centers[0];
+      const last = centers[centers.length - 1];
+      const span = Math.max(1, last - first);
+      const pct = Math.max(0, Math.min(100, ((mid - first) / span) * 100));
+      fill.style.width = `${pct.toFixed(2)}%`;
+    }
+  }
+
+  function onScrollOrResize() {
+    if (!ticking) {
+      ticking = true;
+      window.requestAnimationFrame(updateFromScroll);
     }
   }
 
@@ -169,49 +204,13 @@ function setupScrollytelling() {
     });
   });
 
-  if ('IntersectionObserver' in window) {
-    const io = new IntersectionObserver(
-      (entries) => {
-        let best = null;
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            if (!best || entry.intersectionRatio > best.intersectionRatio) best = entry;
-          }
-        }
-        if (best) {
-          const idx = Number(best.target.getAttribute('data-step') || 0);
-          setActiveStep(idx);
-        }
-      },
-      { rootMargin: '-28% 0px -36% 0px', threshold: [0.1, 0.35, 0.65] }
-    );
-    steps.forEach((s) => io.observe(s));
-  }
-
-  setActiveStep(0);
+  window.addEventListener('scroll', onScrollOrResize, { passive: true });
+  window.addEventListener('resize', onScrollOrResize, { passive: true });
+  updateFromScroll();
 }
 
 function setupScrollReveal() {
-  const nodes = document.querySelectorAll('.reveal');
-  if (!('IntersectionObserver' in window)) return;
-  document.documentElement.classList.add('js-ready');
-  const markVisible = (el) => el.classList.add('is-visible');
-  const io = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          markVisible(entry.target);
-          io.unobserve(entry.target);
-        }
-      });
-    },
-    { threshold: 0.05, rootMargin: '0px 0px 40px 0px' }
-  );
-  nodes.forEach((n) => {
-    const rect = n.getBoundingClientRect();
-    if (rect.top < window.innerHeight * 1.1) markVisible(n);
-    else io.observe(n);
-  });
+  // Sections remain visible at all scroll speeds to avoid blank frames on large screens.
 }
 
 function escapeHtml(str) {
