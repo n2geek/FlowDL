@@ -4,7 +4,7 @@ let currentSettings = {};
 let appHistory = [];
 let activeTab = 'tab-video';
 let activeHistoryFilter = 'all';
-let currentAppVersion = '2.3.1';
+let currentAppVersion = '2.3.2';
 const activeTasks = new Map();
 const downloadQueueOrder = [];
 const tabOrder = ['tab-video', 'tab-audio', 'tab-thumbnail', 'tab-history', 'tab-settings'];
@@ -650,10 +650,18 @@ window.addEventListener('DOMContentLoaded', async () => {
   }
 
   // Show all release notes since lastSeenVersion (or full history on first launch), after splash finishes
+  let pendingWhatsNewTimer = null;
   if (currentSettings.lastSeenVersion !== currentAppVersion) {
-    window.setTimeout(async () => {
+    pendingWhatsNewTimer = window.setTimeout(async () => {
+      pendingWhatsNewTimer = null;
+      if (rnMode === 'update' && elements.rnModal && !elements.rnModal.classList.contains('hidden')) {
+        return;
+      }
       try {
         const missed = await window.api.getReleaseNotesSince(currentSettings.lastSeenVersion || null);
+        if (rnMode === 'update' && elements.rnModal && !elements.rnModal.classList.contains('hidden')) {
+          return;
+        }
         if (Array.isArray(missed) && missed.length > 0) {
           showReleaseNotesModal(missed, 'whats-new');
         }
@@ -667,6 +675,10 @@ window.addEventListener('DOMContentLoaded', async () => {
     .checkAppUpdate()
     .then((update) => {
       if (update && update.updateAvailable && update.downloadUrl) {
+        if (pendingWhatsNewTimer) {
+          window.clearTimeout(pendingWhatsNewTimer);
+          pendingWhatsNewTimer = null;
+        }
         const list = Array.isArray(update.releaseNotesList) && update.releaseNotesList.length > 0
           ? update.releaseNotesList
           : update.releaseNotes

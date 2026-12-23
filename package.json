@@ -1,24 +1,38 @@
 {
   "name": "flowdl",
-  "version": "2.3.1",
+  "version": "2.3.2",
   "description": "Téléchargeur vidéo, audio et miniature pour macOS et Windows.",
   "license": "MIT",
   "releaseNotes": {
-    "version": "2.3.1",
-    "title": "Correctifs de mise à jour",
-    "subtitle": "Mise à jour plus sûre en cas d'erreur et petits ajustements.",
+    "version": "2.3.2",
+    "title": "Priorité aux notifications de mise à jour",
+    "subtitle": "Petit correctif d'affichage au démarrage lors d'une mise à jour disponible.",
     "date": "2026-12-23",
     "heroImage": "",
     "highlights": [],
     "improvements": [
-      "Conservation des téléchargements en cours si le téléchargement d'une mise à jour échoue."
+      "La fenêtre de mise à jour disponible reste prioritaire au démarrage."
     ],
     "fixes": [
-      "Fermeture propre de la fenêtre de progression lorsqu'une mise à jour est interrompue.",
-      "Retour clair lorsqu'une installation manuelle est nécessaire sur macOS."
+      "L'historique des nouveautés ne remplace plus une proposition de mise à jour déjà ouverte."
     ]
   },
   "releaseHistory": [
+    {
+      "version": "2.3.1",
+      "title": "Correctifs de mise à jour",
+      "subtitle": "Mise à jour plus sûre en cas d'erreur et petits ajustements.",
+      "date": "2026-12-23",
+      "heroImage": "",
+      "highlights": [],
+      "improvements": [
+        "Conservation des téléchargements en cours si le téléchargement d'une mise à jour échoue."
+      ],
+      "fixes": [
+        "Fermeture propre de la fenêtre de progression lorsqu'une mise à jour est interrompue.",
+        "Retour clair lorsqu'une installation manuelle est nécessaire sur macOS."
+      ]
+    },
     {
       "version": "2.3.0",
       "title": "Dossier propre et mises à jour automatiques",

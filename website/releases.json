@@ -1,5 +1,19 @@
 [
   {
+    "version": "2.3.2",
+    "title": "Priorité aux notifications de mise à jour",
+    "subtitle": "Petit correctif d'affichage au démarrage lors d'une mise à jour disponible.",
+    "date": "2026-12-23",
+    "heroImage": "",
+    "highlights": [],
+    "improvements": [
+      "La fenêtre de mise à jour disponible reste prioritaire au démarrage."
+    ],
+    "fixes": [
+      "L'historique des nouveautés ne remplace plus une proposition de mise à jour déjà ouverte."
+    ]
+  },
+  {
     "version": "2.3.1",
     "title": "Correctifs de mise à jour",
     "subtitle": "Mise à jour plus sûre en cas d'erreur et petits ajustements.",
