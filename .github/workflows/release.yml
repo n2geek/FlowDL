@@ -1,4 +1,4 @@
-name: Release FlowDL (Windows + macOS ARM64 & Intel)
+name: Release FlowDL (Windows + macOS Apple Silicon)
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version override (ex: 2.0.0) for manual dry-run build'
+        description: 'Version override (ex: 2.3.0) for manual dry-run build'
         required: false
         default: ''
 
@@ -20,6 +20,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
 
 jobs:
   build-windows:
@@ -54,12 +55,13 @@ jobs:
         with:
           workspaces: src-tauri -> target
           key: release-win-x64
-
-      - name: Run Rust unit tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc
+          cache-on-failure: true
 
       - name: Build release binary
         run: cargo build --manifest-path src-tauri/Cargo.toml --release --target x86_64-pc-windows-msvc
+
+      - name: Run Rust unit tests (release profile)
+        run: cargo test --manifest-path src-tauri/Cargo.toml --release --lib --target x86_64-pc-windows-msvc
 
       - name: Package Windows Installer (Inno Setup) & Portable ZIP
         shell: pwsh
@@ -113,21 +115,8 @@ jobs:
             dist/FlowDL-Windows-x64-portable.zip
 
   build-macos:
-    name: Build macOS (${{ matrix.label }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - label: Apple Silicon ARM64
-            os: macos-15-intel
-            target: aarch64-apple-darwin
-            arch: arm64
-          - label: Intel x86_64
-            os: macos-15-intel
-            target: x86_64-apple-darwin
-            arch: x64
-
+    name: Build macOS (Apple Silicon ARM64)
+    runs-on: macos-15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -143,18 +132,19 @@ jobs:
             V="$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')"
           fi
           echo "version=${V}" >> "$GITHUB_OUTPUT"
-          echo "Building FlowDL macOS ${{ matrix.arch }} v${V}"
+          echo "Building FlowDL macOS arm64 v${V}"
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: aarch64-apple-darwin
 
       - name: Cache Cargo dependencies
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
-          key: release-mac-${{ matrix.arch }}
+          key: release-mac-arm64
+          cache-on-failure: true
 
       - name: Import Apple Developer Certificate (optional)
         env:
@@ -176,12 +166,20 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
 
       - name: Ensure create-dmg is available
-        run: brew install create-dmg || true
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: command -v create-dmg >/dev/null 2>&1 || brew install --quiet create-dmg || true
 
       - name: Build release binary
         env:
           MACOSX_DEPLOYMENT_TARGET: "12.0"
-        run: cargo build --manifest-path src-tauri/Cargo.toml --release --target ${{ matrix.target }}
+        run: cargo build --manifest-path src-tauri/Cargo.toml --release --target aarch64-apple-darwin
+
+      - name: Run Rust unit tests (release profile)
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "12.0"
+        run: cargo test --manifest-path src-tauri/Cargo.toml --release --lib --target aarch64-apple-darwin
 
       - name: Package macOS .app, .dmg & .zip
         env:
@@ -191,16 +189,16 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           chmod +x packaging/macos/package_macos.sh
-          ./packaging/macos/package_macos.sh "${{ matrix.target }}" "${{ matrix.arch }}" "${{ steps.ver.outputs.version }}"
+          ./packaging/macos/package_macos.sh aarch64-apple-darwin arm64 "${{ steps.ver.outputs.version }}"
           ls -lh dist/
 
       - name: Upload macOS artifact
         uses: actions/upload-artifact@v4
         with:
-          name: flowdl-macos-${{ matrix.arch }}
+          name: flowdl-macos-arm64
           path: |
-            dist/FlowDL-macOS-${{ matrix.arch }}.dmg
-            dist/FlowDL-macOS-${{ matrix.arch }}.zip
+            dist/FlowDL-macOS-arm64.dmg
+            dist/FlowDL-macOS-arm64.zip
 
   publish-release:
     name: Publish GitHub Release, Release Notes & SHA256SUMS

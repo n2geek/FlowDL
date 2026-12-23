@@ -65,6 +65,35 @@
           <a href="#downloads" class="cta-alt">Autres versions</a>
         </div>
 
+        <!-- PROMO VIDEO -->
+        <div id="decouvrir" class="promo-block">
+          <div class="promo-head">
+            <span class="promo-label">Découvrir FlowDL</span>
+            <span class="promo-duration">25 s</span>
+          </div>
+          <div class="promo-frame" id="promo-frame">
+            <video
+              id="promo-video"
+              src="flowdl-promo.mp4"
+              poster="flowdl-promo-poster.jpg"
+              preload="metadata"
+              playsinline
+              aria-label="Découvrir FlowDL en vidéo"
+            ></video>
+            <button
+              type="button"
+              id="promo-play-btn"
+              class="promo-play"
+              aria-label="Lire la vidéo Découvrir FlowDL"
+            >
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+                <path d="M8 5.5v13l10.5-6.5L8 5.5z"/>
+              </svg>
+              <span>Lire la vidéo</span>
+            </button>
+          </div>
+        </div>
+
         <!-- REAL SCREENSHOT SHOWCASE (no fake HTML chrome) -->
         <div class="showcase">
           <div class="segmented" role="tablist" aria-label="Captures de l'application">
@@ -119,17 +148,17 @@
                   <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.58.68-1.1 1.79-.96 2.84 1.04.08 2.08-.52 2.72-1.3"/>
                 </svg>
               </span>
-              <span class="rec-pill">Recommandé</span>
+              <span class="intel-pill">Finale v2.2.1</span>
             </div>
             <h3>macOS Intel</h3>
-            <p class="dl-sub">Mac à processeur Intel</p>
+            <p class="dl-sub">Mac à processeur Intel · v2.2.1</p>
             <div class="dl-meta">
               <span id="file-mac-x64">FlowDL-macOS-x64.dmg</span>
               <span id="size-mac-x64"></span>
             </div>
-            <a id="btn-mac-x64" href="https://github.com/n2geek/FlowDL/releases/latest/download/FlowDL-macOS-x64.dmg" class="btn btn-secondary btn-block">Télécharger</a>
+            <a id="btn-mac-x64" href="https://github.com/n2geek/FlowDL/releases/download/v2.2.1/FlowDL-macOS-x64.dmg" class="btn btn-secondary btn-block">Télécharger v2.2.1</a>
             <div class="dl-links">
-              <a id="zip-mac-x64" href="https://github.com/n2geek/FlowDL/releases/latest/download/FlowDL-macOS-x64.zip">Archive .zip</a>
+              <a id="zip-mac-x64" href="https://github.com/n2geek/FlowDL/releases/download/v2.2.1/FlowDL-macOS-x64.zip">Archive .zip</a>
               <a href="#install-guide" data-jump-guide="mac-x64">Guide</a>
             </div>
           </article>
@@ -327,7 +356,7 @@
 
         <details class="faq-item">
           <summary>Comment savoir quel Mac j'utilise ?</summary>
-          <p>Cliquez sur le menu Pomme puis <strong>À propos de ce Mac</strong>. Si une puce Apple (M1 à M4) apparaît, choisissez <strong>Apple Silicon</strong>. Sinon, choisissez <strong>Intel</strong>.</p>
+          <p>Cliquez sur le menu Pomme puis <strong>À propos de ce Mac</strong>. Si une puce Apple (M1 à M4) apparaît, choisissez <strong>Apple Silicon</strong>. Sinon, la dernière version pour Mac <strong>Intel</strong> est la <strong>v2.2.1</strong>.</p>
         </details>
 
         <details class="faq-item">

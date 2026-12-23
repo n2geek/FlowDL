@@ -2,6 +2,8 @@
 
 const REPO = 'n2geek/FlowDL';
 const BASE_DL = `https://github.com/${REPO}/releases/latest/download`;
+const INTEL_FINAL_TAG = 'v2.2.1';
+const INTEL_DL = `https://github.com/${REPO}/releases/download/${INTEL_FINAL_TAG}`;
 
 const ASSETS = {
   'mac-arm64': {
@@ -15,10 +17,10 @@ const ASSETS = {
   },
   'mac-x64': {
     label: 'macOS',
-    short: 'Intel',
+    short: `Intel · ${INTEL_FINAL_TAG}`,
     dmgName: 'FlowDL-macOS-x64.dmg',
-    dmgUrl: `${BASE_DL}/FlowDL-macOS-x64.dmg`,
-    zipUrl: `${BASE_DL}/FlowDL-macOS-x64.zip`,
+    dmgUrl: `${INTEL_DL}/FlowDL-macOS-x64.dmg`,
+    zipUrl: `${INTEL_DL}/FlowDL-macOS-x64.zip`,
     size: '',
     guide: 'mac',
   },
@@ -148,12 +150,6 @@ async function hydrateLatestRelease(activeKey) {
         ASSETS['mac-arm64'].size = formatBytes(a.size);
       } else if (lower.endsWith('.zip') && (lower.includes('arm64') || lower.includes('aarch64'))) {
         ASSETS['mac-arm64'].zipUrl = a.browser_download_url;
-      } else if (lower.endsWith('.dmg') && (lower.includes('x64') || lower.includes('x86_64') || lower.includes('intel'))) {
-        ASSETS['mac-x64'].dmgName = a.name;
-        ASSETS['mac-x64'].dmgUrl = a.browser_download_url;
-        ASSETS['mac-x64'].size = formatBytes(a.size);
-      } else if (lower.endsWith('.zip') && (lower.includes('x64') || lower.includes('x86_64') || lower.includes('intel')) && lower.includes('mac')) {
-        ASSETS['mac-x64'].zipUrl = a.browser_download_url;
       } else if (lower.endsWith('.exe') && !lower.includes('arm64')) {
         ASSETS['win-x64'].dmgName = a.name;
         ASSETS['win-x64'].dmgUrl = a.browser_download_url;
@@ -162,6 +158,26 @@ async function hydrateLatestRelease(activeKey) {
         ASSETS['win-x64'].zipUrl = a.browser_download_url;
       }
     }
+
+    // macOS Intel stays pinned to its final maintained release (v2.2.1).
+    try {
+      const intelRes = await fetch(`https://api.github.com/repos/${REPO}/releases/tags/${INTEL_FINAL_TAG}`, {
+        headers: { Accept: 'application/vnd.github+json' },
+      });
+      if (intelRes.ok) {
+        const intelData = await intelRes.json();
+        for (const a of (Array.isArray(intelData.assets) ? intelData.assets : [])) {
+          const lower = String(a.name || '').toLowerCase();
+          if (lower.endsWith('.dmg') && (lower.includes('x64') || lower.includes('x86_64') || lower.includes('intel'))) {
+            ASSETS['mac-x64'].dmgName = a.name;
+            ASSETS['mac-x64'].dmgUrl = a.browser_download_url;
+            ASSETS['mac-x64'].size = formatBytes(a.size);
+          } else if (lower.endsWith('.zip') && (lower.includes('x64') || lower.includes('x86_64') || lower.includes('intel')) && lower.includes('mac')) {
+            ASSETS['mac-x64'].zipUrl = a.browser_download_url;
+          }
+        }
+      }
+    } catch (_) {}
 
     ['mac-arm64', 'mac-x64', 'win-x64'].forEach(updateCardDom);
     applySelectedPlatform(activeKey);
@@ -308,6 +324,34 @@ document.addEventListener('DOMContentLoaded', async () => {
   const detectedKey = await detectPlatformKey();
   applySelectedPlatform(detectedKey);
   hydrateLatestRelease(detectedKey);
+
+  // Promo video click-to-play
+  const promoFrame = document.getElementById('promo-frame');
+  const promoVideo = document.getElementById('promo-video');
+  const promoPlayBtn = document.getElementById('promo-play-btn');
+  if (promoFrame && promoVideo && promoPlayBtn) {
+    const startPromo = () => {
+      promoFrame.classList.add('is-playing');
+      promoVideo.controls = true;
+      promoVideo.play().catch(() => {});
+    };
+    promoPlayBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      startPromo();
+    });
+    promoFrame.addEventListener('click', () => {
+      if (!promoFrame.classList.contains('is-playing')) startPromo();
+    });
+    promoVideo.addEventListener('play', () => {
+      promoFrame.classList.add('is-playing');
+      promoVideo.controls = true;
+    });
+    promoVideo.addEventListener('ended', () => {
+      promoFrame.classList.remove('is-playing');
+      promoVideo.controls = false;
+      promoVideo.currentTime = 0;
+    });
+  }
 
   // Real screenshot switcher
   const img = document.getElementById('showcase-img');

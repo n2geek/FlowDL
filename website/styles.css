@@ -318,6 +318,96 @@ p code {
   border-color: var(--text);
 }
 
+/* Promo video */
+.promo-block {
+  width: 100%;
+  max-width: 960px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 52px;
+}
+
+.promo-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.promo-label {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.promo-duration {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line);
+}
+
+.promo-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  background: #04070f;
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.55);
+}
+
+.promo-frame video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  background: #04070f;
+}
+
+.promo-play {
+  position: absolute;
+  left: 50%;
+  bottom: 10%;
+  transform: translateX(-50%);
+  height: 46px;
+  padding: 0 22px;
+  gap: 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(10, 16, 29, 0.86);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform var(--ease), background var(--ease), border-color var(--ease), opacity var(--ease);
+}
+
+.promo-play:hover {
+  transform: translateX(-50%) scale(1.04);
+  background: var(--accent-grad);
+  border-color: transparent;
+}
+
+.promo-frame:not(.is-playing) {
+  cursor: pointer;
+}
+
+.promo-frame.is-playing .promo-play {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* Real screenshot showcase */
 .showcase {
   width: 100%;
@@ -466,6 +556,16 @@ p code {
 
 .dl-card.recommended .rec-pill {
   display: inline-flex;
+}
+
+.intel-pill {
+  display: inline-flex;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  background: rgba(148, 163, 184, 0.12);
+  color: var(--text-secondary);
 }
 
 .dl-card h3 {
@@ -1146,6 +1246,13 @@ p code {
 
   .dl-meta {
     flex-wrap: wrap;
+  }
+
+  .promo-play {
+    bottom: 8%;
+    height: 36px;
+    padding: 0 15px;
+    font-size: 12px;
   }
 }
 

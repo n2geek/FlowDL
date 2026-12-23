@@ -3,6 +3,11 @@ name: CI FlowDL
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'website/**'
+      - 'docs/**'
+      - 'README.md'
+      - 'AGENTS.md'
   pull_request:
     branches: [main]
 
@@ -12,6 +17,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
 
 jobs:
   check-and-test:
@@ -24,15 +30,9 @@ jobs:
           - label: Windows x64
             os: windows-latest
             target: x86_64-pc-windows-msvc
-            run_tests: true
           - label: macOS Apple Silicon (ARM64)
-            os: macos-15-intel
+            os: macos-15
             target: aarch64-apple-darwin
-            run_tests: false
-          - label: macOS Intel (x86_64)
-            os: macos-15-intel
-            target: x86_64-apple-darwin
-            run_tests: true
 
     steps:
       - name: Checkout repository
@@ -47,16 +47,13 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
-          key: ${{ matrix.target }}
+          key: ci-${{ matrix.target }}
+          cache-on-failure: true
 
       - name: Check JS syntax
-        run: node --check ui/renderer.js && node --check ui/api-bridge.js
+        run: node --check ui/renderer.js && node --check ui/api-bridge.js && node --check ui/seasonal.js
 
       - name: Run Rust unit tests
-        if: matrix.run_tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml --target ${{ matrix.target }}
-
-      - name: Check release build
         env:
           MACOSX_DEPLOYMENT_TARGET: "12.0"
-        run: cargo check --manifest-path src-tauri/Cargo.toml --target ${{ matrix.target }} --release
+        run: cargo test --manifest-path src-tauri/Cargo.toml --lib --target ${{ matrix.target }}
