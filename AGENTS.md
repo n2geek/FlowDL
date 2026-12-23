@@ -38,8 +38,9 @@ git push origin refs/tags/vX.Y.Z
 Toujours pousser uniquement le nouveau tag (`refs/tags/vX.Y.Z`), jamais `--tags`.
 
 ## Notes CI/CD
-- macOS Intel (`x86_64-apple-darwin`) est figé sur la dernière version stable `v2.2.1` ; `ci.yml` et `release.yml` compilent uniquement `aarch64-apple-darwin` (sur runner natif `macos-15`) avec `MACOSX_DEPLOYMENT_TARGET=12.0` et `x86_64-pc-windows-msvc`.
-- `release.yml` exécute `cargo build --release` puis `cargo test --release --lib` pour éviter une double compilation debug + release.
+- macOS Intel (`x86_64-apple-darwin`) est figé sur la dernière version stable `v2.2.1` ; `ci.yml` et `release.yml` compilent uniquement `aarch64-apple-darwin` (cross-compilé sur `macos-15-intel`, qui démarre en quelques secondes contrairement à la file `macos-15` ARM64) avec `MACOSX_DEPLOYMENT_TARGET=12.0` et `x86_64-pc-windows-msvc`.
+- `ci.yml` et `release.yml` partagent le même cache Cargo release (`shared-key: flowdl-<target>`, sauvegardé uniquement sur `main`) : `ci.yml` réchauffe le cache release sur `main` et `release.yml` le réutilise directement sur les tags `v*` sans recompiler toutes les dépendances ni perdre de temps en sauvegarde sur tag.
+- Les tests unitaires Rust s'exécutent en profil `--release --lib` sur Windows (le binaire ARM64 ne s'exécute pas sur le runner Intel).
 - `ci.yml` ignore les modifications dans `website/**`, `docs/**`, `README.md` et `AGENTS.md`.
 - `pages.yml` déploie `website/` sur GitHub Pages à chaque push sur `main`.
 - Fins de ligne définies dans `.gitattributes` (`LF` pour `*.sh`, `*.plist*`, `*.yml`, `*.yaml` ; `CRLF` pour `*.iss`).
