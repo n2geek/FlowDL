@@ -89,7 +89,6 @@ def main() -> None:
             "| Plateforme | Fichier |",
             "| --- | --- |",
             "| macOS Apple Silicon (M1 à M4) | `FlowDL-macOS-arm64.dmg` |",
-            "| macOS Intel (dernière version : v2.2.1) | [FlowDL-macOS-x64.dmg](https://github.com/n2geek/FlowDL/releases/download/v2.2.1/FlowDL-macOS-x64.dmg) |",
             "| Windows 10 / 11 | `FlowDL_Setup_x64.exe` |",
             "| Windows portable | `FlowDL-Windows-x64-portable.zip` |",
         ]

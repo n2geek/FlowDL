@@ -1,25 +1,59 @@
 {
   "name": "flowdl",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "description": "Téléchargeur vidéo, audio et miniature pour macOS et Windows.",
   "license": "MIT",
   "releaseNotes": {
-    "version": "2.2.1",
-    "title": "Correction d'un crash au téléchargement",
-    "subtitle": "Correctif critique sur Windows et macOS pour tous les modes.",
+    "version": "2.3.0",
+    "title": "Dossier propre et mises à jour automatiques",
+    "subtitle": "Installation sans manipulation, cache temporaire automatique et file plus cohérente.",
     "date": "2026-12-23",
-    "heroImage": "",
-    "highlights": [],
+    "heroImage": "assets/release/v2.3-queue.png",
+    "highlights": [
+      {
+        "tag": "Nouveau",
+        "tagType": "new",
+        "icon": "cloud-dl",
+        "title": "Mises à jour fluides",
+        "description": "Sur macOS comme sur Windows, FlowDL installe la nouvelle version puis redémarre automatiquement.",
+        "image": ""
+      },
+      {
+        "tag": "Propreté",
+        "tagType": "improved",
+        "icon": "folder",
+        "title": "Fichiers temporaires en cache",
+        "description": "Le téléchargement se déroule en cache et seul le fichier final est déplacé dans votre dossier, puis le cache est vidé.",
+        "image": ""
+      }
+    ],
     "improvements": [
-      "Lecture plus robuste des retours sur Windows (accents et délais d'attente).",
-      "Affichage immédiat du message de protection pour les contenus non téléchargeables."
+      "Essai sans session navigateur en priorité, avec recours automatique à la session uniquement si nécessaire.",
+      "Transitions entre les onglets plus nettes et plus fluides.",
+      "Détection cohérente des fichiers déplacés ou supprimés directement dans la file d'attente."
     ],
     "fixes": [
-      "Crash instantané à chaque lancement de téléchargement sur Windows et macOS.",
-      "Protection renforcée contre les fermetures inattendues lors des notifications."
+      "Tas de neige de la barre de navigation corrigés sur les grands écrans.",
+      "Erreurs de lecture de session navigateur mieux gérées sans bloquer les liens publics."
     ]
   },
   "releaseHistory": [
+    {
+      "version": "2.2.1",
+      "title": "Correction d'un crash au téléchargement",
+      "subtitle": "Correctif critique sur Windows et macOS pour tous les modes.",
+      "date": "2026-12-23",
+      "heroImage": "",
+      "highlights": [],
+      "improvements": [
+        "Lecture plus robuste des retours sur Windows (accents et délais d'attente).",
+        "Affichage immédiat du message de protection pour les contenus non téléchargeables."
+      ],
+      "fixes": [
+        "Crash instantané à chaque lancement de téléchargement sur Windows et macOS.",
+        "Protection renforcée contre les fermetures inattendues lors des notifications."
+      ]
+    },
     {
       "version": "2.2.0",
       "title": "File intelligente et reprise",
@@ -124,7 +158,7 @@
           "tagType": "new",
           "icon": "sparkles",
           "title": "Disponible sur macOS",
-          "description": "Versions dédiées pour Mac Apple Silicon (M1 à M4) et Mac Intel.",
+          "description": "Version dédiée pour Mac Apple Silicon (M1 à M4).",
           "image": ""
         }
       ],

@@ -1,9 +1,7 @@
-// FlowDL website interactions
+// FlowDL website interactions & scrollytelling
 
 const REPO = 'n2geek/FlowDL';
 const BASE_DL = `https://github.com/${REPO}/releases/latest/download`;
-const INTEL_FINAL_TAG = 'v2.2.1';
-const INTEL_DL = `https://github.com/${REPO}/releases/download/${INTEL_FINAL_TAG}`;
 
 const ASSETS = {
   'mac-arm64': {
@@ -12,15 +10,6 @@ const ASSETS = {
     dmgName: 'FlowDL-macOS-arm64.dmg',
     dmgUrl: `${BASE_DL}/FlowDL-macOS-arm64.dmg`,
     zipUrl: `${BASE_DL}/FlowDL-macOS-arm64.zip`,
-    size: '',
-    guide: 'mac',
-  },
-  'mac-x64': {
-    label: 'macOS',
-    short: `Intel · ${INTEL_FINAL_TAG}`,
-    dmgName: 'FlowDL-macOS-x64.dmg',
-    dmgUrl: `${INTEL_DL}/FlowDL-macOS-x64.dmg`,
-    zipUrl: `${INTEL_DL}/FlowDL-macOS-x64.zip`,
     size: '',
     guide: 'mac',
   },
@@ -47,33 +36,19 @@ async function detectPlatformKey() {
 
   if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
     try {
-      const hints = await navigator.userAgentData.getHighEntropyValues(['architecture', 'platform']);
+      const hints = await navigator.userAgentData.getHighEntropyValues(['platform']);
       const p = (hints.platform || '').toLowerCase();
-      const arch = (hints.architecture || '').toLowerCase();
-      if (p.includes('mac')) return arch.includes('arm') ? 'mac-arm64' : 'mac-x64';
+      if (p.includes('mac')) return 'mac-arm64';
       if (p.includes('win')) return 'win-x64';
     } catch (_) {}
   }
 
-  if (plat.includes('mac') || ua.includes('mac os x')) {
-    try {
-      const canvas = document.createElement('canvas');
-      const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-      if (gl) {
-        const ext = gl.getExtension('WEBGL_debug_renderer_info');
-        const renderer = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
-        if (/apple\s*m\d|apple\s*gpu/i.test(renderer)) return 'mac-arm64';
-        if (/intel/i.test(renderer)) return 'mac-x64';
-      }
-    } catch (_) {}
-    return 'mac-arm64';
-  }
-
+  if (plat.includes('mac') || ua.includes('mac os x')) return 'mac-arm64';
   return 'win-x64';
 }
 
 function selectGuideTab(osKey) {
-  const isMac = osKey === 'mac' || osKey === 'mac-arm64' || osKey === 'mac-x64';
+  const isMac = osKey === 'mac' || osKey === 'mac-arm64';
   const target = isMac ? 'mac' : 'win';
 
   document.querySelectorAll('.guide-tab').forEach((tab) => {
@@ -84,11 +59,6 @@ function selectGuideTab(osKey) {
 
   document.getElementById('guide-mac')?.classList.toggle('active', isMac);
   document.getElementById('guide-win')?.classList.toggle('active', !isMac);
-
-  if (osKey === 'mac-arm64' || osKey === 'mac-x64') {
-    const dmgNameEl = document.getElementById('guide-dmg-name');
-    if (dmgNameEl) dmgNameEl.textContent = ASSETS[osKey].dmgName;
-  }
 }
 
 function applySelectedPlatform(key) {
@@ -116,6 +86,7 @@ function applySelectedPlatform(key) {
 
 function updateCardDom(key) {
   const info = ASSETS[key];
+  if (!info) return;
   const fileEl = document.getElementById(`file-${key}`);
   const sizeEl = document.getElementById(`size-${key}`);
   const btnEl = document.getElementById(`btn-${key}`);
@@ -159,29 +130,65 @@ async function hydrateLatestRelease(activeKey) {
       }
     }
 
-    // macOS Intel stays pinned to its final maintained release (v2.2.1).
-    try {
-      const intelRes = await fetch(`https://api.github.com/repos/${REPO}/releases/tags/${INTEL_FINAL_TAG}`, {
-        headers: { Accept: 'application/vnd.github+json' },
-      });
-      if (intelRes.ok) {
-        const intelData = await intelRes.json();
-        for (const a of (Array.isArray(intelData.assets) ? intelData.assets : [])) {
-          const lower = String(a.name || '').toLowerCase();
-          if (lower.endsWith('.dmg') && (lower.includes('x64') || lower.includes('x86_64') || lower.includes('intel'))) {
-            ASSETS['mac-x64'].dmgName = a.name;
-            ASSETS['mac-x64'].dmgUrl = a.browser_download_url;
-            ASSETS['mac-x64'].size = formatBytes(a.size);
-          } else if (lower.endsWith('.zip') && (lower.includes('x64') || lower.includes('x86_64') || lower.includes('intel')) && lower.includes('mac')) {
-            ASSETS['mac-x64'].zipUrl = a.browser_download_url;
-          }
-        }
-      }
-    } catch (_) {}
-
-    ['mac-arm64', 'mac-x64', 'win-x64'].forEach(updateCardDom);
+    ['mac-arm64', 'win-x64'].forEach(updateCardDom);
     applySelectedPlatform(activeKey);
   } catch (_) {}
+}
+
+function setupScrollytelling() {
+  const steps = Array.from(document.querySelectorAll('.story-step'));
+  const imgs = Array.from(document.querySelectorAll('.story-img'));
+  const dots = Array.from(document.querySelectorAll('.story-dot'));
+  const fill = document.getElementById('story-rail-fill');
+  if (steps.length === 0 || imgs.length === 0) return;
+
+  let activeIdx = 0;
+
+  function setActiveStep(idx) {
+    const safeIdx = Math.max(0, Math.min(steps.length - 1, idx));
+    if (safeIdx === activeIdx && imgs[safeIdx]?.classList.contains('is-active')) return;
+    activeIdx = safeIdx;
+
+    steps.forEach((s, i) => s.classList.toggle('is-active', i === safeIdx));
+    imgs.forEach((img, i) => img.classList.toggle('is-active', i === safeIdx));
+    dots.forEach((d, i) => d.classList.toggle('is-active', i === safeIdx));
+    if (fill) {
+      const pct = steps.length > 1 ? (safeIdx / (steps.length - 1)) * 100 : 100;
+      fill.style.width = `${pct}%`;
+    }
+  }
+
+  dots.forEach((dot) => {
+    dot.addEventListener('click', () => {
+      const targetIdx = Number(dot.getAttribute('data-story-jump') || 0);
+      setActiveStep(targetIdx);
+      const targetStep = steps[targetIdx];
+      if (targetStep) {
+        targetStep.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+  });
+
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        let best = null;
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            if (!best || entry.intersectionRatio > best.intersectionRatio) best = entry;
+          }
+        }
+        if (best) {
+          const idx = Number(best.target.getAttribute('data-step') || 0);
+          setActiveStep(idx);
+        }
+      },
+      { rootMargin: '-28% 0px -36% 0px', threshold: [0.1, 0.35, 0.65] }
+    );
+    steps.forEach((s) => io.observe(s));
+  }
+
+  setActiveStep(0);
 }
 
 function setupScrollReveal() {
@@ -202,11 +209,8 @@ function setupScrollReveal() {
   );
   nodes.forEach((n) => {
     const rect = n.getBoundingClientRect();
-    if (rect.top < window.innerHeight * 1.1) {
-      markVisible(n);
-    } else {
-      io.observe(n);
-    }
+    if (rect.top < window.innerHeight * 1.1) markVisible(n);
+    else io.observe(n);
   });
 }
 
@@ -319,6 +323,7 @@ async function hydrateChangelog() {
 
 document.addEventListener('DOMContentLoaded', async () => {
   setupScrollReveal();
+  setupScrollytelling();
   hydrateChangelog();
 
   const detectedKey = await detectPlatformKey();
@@ -352,29 +357,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       promoVideo.currentTime = 0;
     });
   }
-
-  // Real screenshot switcher
-  const img = document.getElementById('showcase-img');
-  document.querySelectorAll('.seg-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.seg-btn').forEach((b) => {
-        b.classList.remove('active');
-        b.setAttribute('aria-selected', 'false');
-      });
-      btn.classList.add('active');
-      btn.setAttribute('aria-selected', 'true');
-      const src = btn.getAttribute('data-shot');
-      const alt = btn.getAttribute('data-alt') || 'FlowDL';
-      if (img && src && img.getAttribute('src') !== src) {
-        img.style.opacity = '0.25';
-        setTimeout(() => {
-          img.src = src;
-          img.alt = alt;
-          img.style.opacity = '1';
-        }, 120);
-      }
-    });
-  });
 
   // Install guide tabs
   document.querySelectorAll('.guide-tab').forEach((tab) => {

@@ -327,16 +327,34 @@ html.theme-newyear .seasonal-canvas {
   pointer-events: none;
 }
 
-html.theme-christmas .snow-titlebar {
+/* Fixed 1:1 snow clusters sit in the lower 10px edge of the 52px titlebar:
+   never clipped on ultrawide displays and never overlapping logo, nav or buttons. */
+html.theme-christmas .snow-drift-left {
   display: block;
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  width: 100%;
-  height: 16px;
-  z-index: 2;
-  opacity: 0.9;
+  bottom: -1px;
+  left: 16px;
+  width: 128px;
+  height: 10px;
+  z-index: 1;
+}
+
+html.is-mac:not(.is-fullscreen).theme-christmas .snow-drift-left {
+  left: 90px;
+}
+
+html.theme-christmas .snow-drift-right {
+  display: block;
+  position: absolute;
+  bottom: -1px;
+  right: 22px;
+  width: 136px;
+  height: 10px;
+  z-index: 1;
+}
+
+html.is-win.theme-christmas .snow-drift-right {
+  right: 150px;
 }
 
 html.theme-christmas .snow-btn {
@@ -347,27 +365,28 @@ html.theme-christmas .snow-btn::before {
   content: "";
   position: absolute;
   top: -3px;
-  left: 14px;
-  width: 46px;
-  height: 6px;
-  border-radius: 50% 50% 30% 30% / 100% 100% 40% 40%;
+  left: 16px;
+  width: 52px;
+  height: 5px;
+  border-radius: 999px 999px 4px 4px;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(248, 250, 252, 0.92) 0%, rgba(219, 234, 254, 0.45) 100%);
+  background: rgba(241, 246, 255, 0.85);
 }
 
 html.theme-christmas .snow-btn::after {
   content: "";
   position: absolute;
   top: -2px;
-  right: 22px;
-  width: 30px;
-  height: 4.5px;
-  border-radius: 50% 50% 35% 35% / 100% 100% 45% 45%;
+  right: 24px;
+  width: 34px;
+  height: 4px;
+  border-radius: 999px 999px 4px 4px;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(248, 250, 252, 0.82) 0%, rgba(219, 234, 254, 0.35) 100%);
+  background: rgba(241, 246, 255, 0.78);
 }
 
-.newyear-trim {
+.newyear-trim,
+.newyear-glint {
   display: none;
   pointer-events: none;
 }
@@ -379,6 +398,7 @@ html.theme-newyear .newyear-trim {
   right: 0;
   bottom: -1px;
   height: 1.5px;
+  z-index: 1;
   background: linear-gradient(
     90deg,
     transparent 0%,
@@ -389,6 +409,41 @@ html.theme-newyear .newyear-trim {
   );
   background-size: 200% 100%;
   animation: newyearShimmer 7s ease-in-out infinite;
+}
+
+html.theme-newyear .newyear-glint-left {
+  display: block;
+  position: absolute;
+  bottom: 1px;
+  left: 24px;
+  width: 44px;
+  height: 10px;
+  z-index: 1;
+  animation: newyearGlint 4.5s ease-in-out infinite;
+}
+
+html.is-mac:not(.is-fullscreen).theme-newyear .newyear-glint-left {
+  left: 98px;
+}
+
+html.theme-newyear .newyear-glint-right {
+  display: block;
+  position: absolute;
+  bottom: 1px;
+  right: 26px;
+  width: 44px;
+  height: 10px;
+  z-index: 1;
+  animation: newyearGlint 4.5s ease-in-out 1.6s infinite;
+}
+
+html.is-win.theme-newyear .newyear-glint-right {
+  right: 156px;
+}
+
+@keyframes newyearGlint {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.95; }
 }
 
 @keyframes newyearShimmer {
@@ -480,7 +535,7 @@ html.is-win .titlebar {
   width: 0;
   border-radius: 7px;
   background: #161f33;
-  transition: transform 0.28s var(--ease-spring), width 0.28s var(--ease-spring);
+  transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.25, 1), width 0.24s cubic-bezier(0.2, 0.9, 0.25, 1);
   pointer-events: none;
   z-index: 0;
 }
@@ -590,6 +645,7 @@ html.is-win .titlebar {
   position: absolute;
   inset: 0;
   height: 100%;
+  background: var(--bg);
   opacity: 0;
   pointer-events: none;
   visibility: hidden;
@@ -604,60 +660,43 @@ html.is-win .titlebar {
 }
 
 .tab-panel.enter-from-right {
-  animation: tabEnterRight 0.28s var(--ease-spring) forwards;
+  animation: tabEnterRight 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .tab-panel.enter-from-left {
-  animation: tabEnterLeft 0.28s var(--ease-spring) forwards;
+  animation: tabEnterLeft 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .tab-panel.exit-to-left {
   visibility: visible;
   z-index: 1;
-  animation: tabExitLeft 0.2s ease forwards;
+  animation: tabExitLeft 0.14s ease-out forwards;
 }
 
 .tab-panel.exit-to-right {
   visibility: visible;
   z-index: 1;
-  animation: tabExitRight 0.2s ease forwards;
+  animation: tabExitRight 0.14s ease-out forwards;
 }
 
 @keyframes tabEnterRight {
-  from { opacity: 0; transform: translate3d(20px, 0, 0) scale(0.992); }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  from { opacity: 0; transform: translate3d(12px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes tabEnterLeft {
-  from { opacity: 0; transform: translate3d(-20px, 0, 0) scale(0.992); }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  from { opacity: 0; transform: translate3d(-12px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes tabExitLeft {
   from { opacity: 1; transform: translate3d(0, 0, 0); }
-  to { opacity: 0; transform: translate3d(-14px, 0, 0); }
+  to { opacity: 0; transform: translate3d(-8px, 0, 0); }
 }
 
 @keyframes tabExitRight {
   from { opacity: 1; transform: translate3d(0, 0, 0); }
-  to { opacity: 0; transform: translate3d(14px, 0, 0); }
-}
-
-/* Gentle stagger for incoming pane items */
-.tab-panel.is-staggering .stagger-item {
-  opacity: 0;
-  animation: staggerIn 0.3s var(--ease-spring) forwards;
-}
-
-.tab-panel.is-staggering .stagger-item:nth-child(1) { animation-delay: 25ms; }
-.tab-panel.is-staggering .stagger-item:nth-child(2) { animation-delay: 50ms; }
-.tab-panel.is-staggering .stagger-item:nth-child(3) { animation-delay: 75ms; }
-.tab-panel.is-staggering .stagger-item:nth-child(4) { animation-delay: 100ms; }
-.tab-panel.is-staggering .stagger-item:nth-child(5) { animation-delay: 125ms; }
-
-@keyframes staggerIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translate3d(8px, 0, 0); }
 }
 
 /* Split layout for Video / Audio / Thumbnail */
@@ -1117,6 +1156,10 @@ select option {
   border-color: rgba(244, 63, 94, 0.26);
 }
 
+.download-item.is-missing {
+  border-color: rgba(245, 158, 11, 0.26);
+}
+
 .download-item:hover {
   border-color: var(--line-strong);
 }
@@ -1257,6 +1300,10 @@ select option {
   background: var(--warning);
 }
 
+.status-live-dot.missing {
+  background: var(--warning);
+}
+
 @keyframes statusPulse {
   0%, 100% { opacity: 0.45; transform: scale(0.88); }
   50% { opacity: 1; transform: scale(1.18); }
@@ -1352,6 +1399,10 @@ select option {
 
 .item-progress-bar.cancelled {
   background: var(--warning);
+}
+
+.item-progress-bar.missing {
+  background: rgba(245, 158, 11, 0.55);
 }
 
 .item-meta {

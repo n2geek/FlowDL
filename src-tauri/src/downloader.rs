@@ -1,8 +1,8 @@
 use crate::models::{AppSettings, BinariesCheck};
 use crate::platform::{
-    ArchiveFormat, bin_dir, child_path_env, configure_hidden_tokio_command,
-    ffmpeg_download_source, ffmpeg_path, kill_process_tree, prepare_executable, ytdlp_download_url,
-    ytdlp_path,
+    ArchiveFormat, bin_dir, child_path_env, cleanup_task_staging, configure_hidden_tokio_command,
+    ffmpeg_download_source, ffmpeg_path, kill_process_tree, prepare_executable, task_staging_dir,
+    ytdlp_download_url, ytdlp_path,
 };
 use crate::sanitize::{clean_path_string, normalize_for_cmp, sanitize_filename, unique_file_path};
 use futures_util::StreamExt;
@@ -148,6 +148,16 @@ fn should_retry_download(url: &str, log: &str) -> bool {
     ) && (is_soundcloud_url(url) || RE_RETRYABLE.is_match(log))
 }
 
+fn should_try_cookies(kind: DownloadErrorKind) -> bool {
+    matches!(
+        kind,
+        DownloadErrorKind::AgeOrLogin
+            | DownloadErrorKind::Private
+            | DownloadErrorKind::NeedsUpdate
+            | DownloadErrorKind::Generic
+    )
+}
+
 fn normalize_audio_quality(raw: Option<&str>) -> &'static str {
     match raw.unwrap_or("audio-high") {
         "audio-high" => "320K",
@@ -161,14 +171,14 @@ fn build_download_args(
     args: &StartDownloadArgs,
     settings: &AppSettings,
     bin: &Path,
+    staging_dir: &Path,
     retry_attempt: bool,
+    use_cookies: bool,
 ) -> Vec<String> {
-    let dest_template = Path::new(&args.dest_dir)
-        .join("%(title)s.%(ext)s")
-        .to_string_lossy()
-        .into_owned();
+    let dest_template = "%(title)s.%(ext)s".to_string();
+    let staging_str = staging_dir.to_string_lossy().into_owned();
     let conflict = args.conflict_action.as_deref().unwrap_or("replace");
-    let is_resume = retry_attempt || args.is_resume.unwrap_or(false);
+    let is_resume = retry_attempt || use_cookies || args.is_resume.unwrap_or(false);
     let is_sc = is_soundcloud_url(&args.url);
     let effective_mode = if is_sc && args.mode == "video" {
         "audio"
@@ -179,6 +189,10 @@ fn build_download_args(
     let mut proc_args: Vec<String> = vec![
         "--ffmpeg-location".into(),
         bin.to_string_lossy().into_owned(),
+        "-P".into(),
+        format!("home:{staging_str}"),
+        "-P".into(),
+        format!("temp:{staging_str}"),
         "--newline".into(),
         "--progress".into(),
         "--continue".into(),
@@ -195,7 +209,9 @@ fn build_download_args(
         "--concurrent-fragments".into(),
         "4".into(),
     ];
-    if let Some(browser) = normalize_cookies_browser(&settings.cookies_browser) {
+    if use_cookies
+        && let Some(browser) = normalize_cookies_browser(&settings.cookies_browser)
+    {
         proc_args.extend(["--cookies-from-browser".into(), browser.into()]);
     }
     if retry_attempt {
@@ -561,7 +577,7 @@ pub async fn download_binaries(app: &AppHandle) -> Result<(), String> {
             InitProgressPayload {
                 task: "yt-dlp".into(),
                 progress: 0,
-                status: "Téléchargement de yt-dlp...".into(),
+                status: "Téléchargement des outils...".into(),
             },
         );
         let app_c = app.clone();
@@ -571,7 +587,7 @@ pub async fn download_binaries(app: &AppHandle) -> Result<(), String> {
                 InitProgressPayload {
                     task: "yt-dlp".into(),
                     progress: pct,
-                    status: format!("Téléchargement de yt-dlp : {pct}%"),
+                    status: format!("Téléchargement des outils : {pct}%"),
                 },
             );
         })
@@ -592,7 +608,7 @@ pub async fn download_binaries(app: &AppHandle) -> Result<(), String> {
             InitProgressPayload {
                 task: "ffmpeg".into(),
                 progress: 0,
-                status: "Téléchargement de FFmpeg...".into(),
+                status: "Téléchargement du moteur média...".into(),
             },
         );
         let app_c = app.clone();
@@ -602,7 +618,7 @@ pub async fn download_binaries(app: &AppHandle) -> Result<(), String> {
                 InitProgressPayload {
                     task: "ffmpeg".into(),
                     progress: pct,
-                    status: format!("Téléchargement de FFmpeg : {pct}%"),
+                    status: format!("Téléchargement du moteur média : {pct}%"),
                 },
             );
         })
@@ -612,7 +628,7 @@ pub async fn download_binaries(app: &AppHandle) -> Result<(), String> {
             InitProgressPayload {
                 task: "ffmpeg".into(),
                 progress: 100,
-                status: "Extraction de FFmpeg...".into(),
+                status: "Préparation des outils...".into(),
             },
         );
         tauri::async_runtime::spawn_blocking(move || extract_ffmpeg_archive(&archive, format, &ff))
@@ -651,50 +667,92 @@ pub async fn update_ytdlp(app: &AppHandle) -> Result<(), String> {
     if yt.exists() {
         let _ = fs::remove_file(&yt);
     }
-    fs::rename(&tmp, &yt).map_err(|e| format!("Remplacement yt-dlp impossible : {e}"))?;
+    fs::rename(&tmp, &yt).map_err(|e| format!("Remplacement des outils impossible : {e}"))?;
     prepare_executable(&yt);
     Ok(())
 }
 
-pub async fn get_metadata(url: &str, cookies_browser: &str) -> Value {
+async fn run_ytdlp_query_with_fallback(
+    base_args: &[&str],
+    url: &str,
+    cookies_browser: &str,
+    timeout_secs: u64,
+) -> Result<std::process::Output, (DownloadErrorKind, String)> {
+    // Always try without cookies first (avoids browser DB locks and permission prompts).
     let mut cmd = Command::new(ytdlp_path());
-    let mut args = vec!["--quiet", "--no-warnings", "--dump-json", "--no-playlist"];
-    if let Some(browser) = normalize_cookies_browser(cookies_browser) {
-        args.push("--cookies-from-browser");
-        args.push(browser);
-    }
-    args.push(url);
-    cmd.args(args)
+    cmd.args(base_args)
+        .arg(url)
         .env("PATH", child_path_env())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     configure_hidden_tokio_command(&mut cmd);
 
-    let output = match run_ytdlp_capture(&mut cmd, 30).await {
+    let first_out = run_ytdlp_capture(&mut cmd, timeout_secs)
+        .await
+        .map_err(|m| (DownloadErrorKind::Network, m))?;
+    if first_out.status.success() {
+        return Ok(first_out);
+    }
+
+    let first_err = String::from_utf8_lossy(&first_out.stderr).into_owned();
+    let first_kind = classify_error(&first_err);
+    if should_try_cookies(first_kind)
+        && let Some(browser) = normalize_cookies_browser(cookies_browser)
+    {
+        let mut cmd2 = Command::new(ytdlp_path());
+        cmd2.args(base_args)
+            .args(["--cookies-from-browser", browser, url])
+            .env("PATH", child_path_env())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        configure_hidden_tokio_command(&mut cmd2);
+
+        if let Ok(second_out) = run_ytdlp_capture(&mut cmd2, timeout_secs).await {
+            if second_out.status.success() {
+                return Ok(second_out);
+            }
+            let second_err = String::from_utf8_lossy(&second_out.stderr).into_owned();
+            let second_kind = classify_error(&second_err);
+            // If cookies failed to read, report clearly without masking DRM/age issues.
+            if second_kind == DownloadErrorKind::CookiesError {
+                return Err((second_kind, "Lecture de la session navigateur impossible.".to_string()));
+            }
+            return Err((second_kind, second_err));
+        }
+    }
+
+    Err((first_kind, first_err))
+}
+
+pub async fn get_metadata(url: &str, cookies_browser: &str) -> Value {
+    let output = match run_ytdlp_query_with_fallback(
+        &["--quiet", "--no-warnings", "--dump-json", "--no-playlist"],
+        url,
+        cookies_browser,
+        30,
+    )
+    .await
+    {
         Ok(o) => o,
-        Err(msg) => {
-            return serde_json::json!({
-                "success": false,
-                "errorKind": "network",
-                "error": msg
-            });
+        Err((kind, raw_err)) => {
+            let msg = match kind {
+                DownloadErrorKind::CookiesError => {
+                    "Lecture de la session navigateur impossible.".to_string()
+                }
+                DownloadErrorKind::Drm => "Contenu protégé non téléchargeable.".to_string(),
+                DownloadErrorKind::AgeOrLogin => {
+                    "Contenu soumis à une limite d'âge ou réservé aux membres.".to_string()
+                }
+                DownloadErrorKind::GeoBlocked => {
+                    "Contenu indisponible dans votre région.".to_string()
+                }
+                DownloadErrorKind::Private => "Contenu ou lien privé.".to_string(),
+                DownloadErrorKind::Network => "Connexion interrompue.".to_string(),
+                _ => raw_err.trim().to_string(),
+            };
+            return serde_json::json!({ "success": false, "errorKind": kind.as_str(), "error": msg });
         }
     };
-
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let kind = classify_error(&stderr);
-        let msg = match kind {
-            DownloadErrorKind::CookiesError => "Lecture de la session navigateur impossible.".to_string(),
-            DownloadErrorKind::Drm => "Contenu protégé non téléchargeable.".to_string(),
-            DownloadErrorKind::AgeOrLogin => "Contenu soumis à une limite d'âge ou réservé aux membres.".to_string(),
-            DownloadErrorKind::GeoBlocked => "Contenu indisponible dans votre région.".to_string(),
-            DownloadErrorKind::Private => "Contenu ou lien privé.".to_string(),
-            DownloadErrorKind::Network => "Connexion interrompue.".to_string(),
-            _ => stderr.trim().to_string(),
-        };
-        return serde_json::json!({ "success": false, "errorKind": kind.as_str(), "error": msg });
-    }
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     let first_line = stdout.lines().find(|l| !l.trim().is_empty()).unwrap_or("");
@@ -749,44 +807,34 @@ fn normalize_entry_url(raw_url: &str, parent_url: &str) -> String {
 }
 
 pub async fn get_playlist_info(url: &str, cookies_browser: &str) -> Value {
-    let mut cmd = Command::new(ytdlp_path());
-    let mut args = vec!["--quiet", "--no-warnings", "--flat-playlist", "--dump-json"];
-    if let Some(browser) = normalize_cookies_browser(cookies_browser) {
-        args.push("--cookies-from-browser");
-        args.push(browser);
-    }
-    args.push(url);
-    cmd.args(args)
-        .env("PATH", child_path_env())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    configure_hidden_tokio_command(&mut cmd);
-
-    let output = match run_ytdlp_capture(&mut cmd, 35).await {
+    let output = match run_ytdlp_query_with_fallback(
+        &["--quiet", "--no-warnings", "--flat-playlist", "--dump-json"],
+        url,
+        cookies_browser,
+        35,
+    )
+    .await
+    {
         Ok(o) => o,
-        Err(msg) => {
-            return serde_json::json!({
-                "success": false,
-                "errorKind": "network",
-                "error": msg
-            });
+        Err((kind, raw_err)) => {
+            let msg = match kind {
+                DownloadErrorKind::CookiesError => {
+                    "Lecture de la session navigateur impossible.".to_string()
+                }
+                DownloadErrorKind::Drm => "Contenu protégé non téléchargeable.".to_string(),
+                DownloadErrorKind::AgeOrLogin => {
+                    "Contenu soumis à une limite d'âge ou réservé aux membres.".to_string()
+                }
+                DownloadErrorKind::GeoBlocked => {
+                    "Contenu indisponible dans votre région.".to_string()
+                }
+                DownloadErrorKind::Private => "Lien ou playlist privée.".to_string(),
+                DownloadErrorKind::Network => "Connexion interrompue.".to_string(),
+                _ => raw_err.trim().to_string(),
+            };
+            return serde_json::json!({ "success": false, "errorKind": kind.as_str(), "error": msg });
         }
     };
-
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let kind = classify_error(&stderr);
-        let msg = match kind {
-            DownloadErrorKind::CookiesError => "Lecture de la session navigateur impossible.".to_string(),
-            DownloadErrorKind::Drm => "Contenu protégé non téléchargeable.".to_string(),
-            DownloadErrorKind::AgeOrLogin => "Contenu soumis à une limite d'âge ou réservé aux membres.".to_string(),
-            DownloadErrorKind::GeoBlocked => "Contenu indisponible dans votre région.".to_string(),
-            DownloadErrorKind::Private => "Lien ou playlist privée.".to_string(),
-            DownloadErrorKind::Network => "Connexion interrompue.".to_string(),
-            _ => stderr.trim().to_string(),
-        };
-        return serde_json::json!({ "success": false, "errorKind": kind.as_str(), "error": msg });
-    }
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     let lines: Vec<&str> = stdout.lines().filter(|l| !l.trim().is_empty()).collect();
@@ -1093,15 +1141,85 @@ fn find_most_recent_matching(dir: &Path, mode: &str) -> Option<PathBuf> {
     best.map(|(_, p)| p)
 }
 
+fn move_file_cross_volume(src: &Path, target: &Path) -> Result<(), String> {
+    if let Some(parent) = target.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("Dossier de destination inaccessible : {e}"))?;
+    }
+    if fs::rename(src, target).is_ok() {
+        return Ok(());
+    }
+    // Cross-volume fallback: copy into a hidden sibling temp file, then atomically rename.
+    let tmp_name = format!(
+        ".flowdl-tmp-{}-{}",
+        std::process::id(),
+        target.file_name().and_then(|n| n.to_str()).unwrap_or("file")
+    );
+    let tmp_target = target.with_file_name(tmp_name);
+    fs::copy(src, &tmp_target).map_err(|e| {
+        let _ = fs::remove_file(&tmp_target);
+        format!("Copie vers le dossier final impossible : {e}")
+    })?;
+    if target.exists() {
+        let _ = fs::remove_file(target);
+    }
+    fs::rename(&tmp_target, target).map_err(|e| {
+        let _ = fs::remove_file(&tmp_target);
+        format!("Déplacement vers le dossier final impossible : {e}")
+    })?;
+    let _ = fs::remove_file(src);
+    Ok(())
+}
+
+fn finalize_staged_file(
+    src: &Path,
+    dest_dir: &Path,
+    conflict: &str,
+    clean_accents: bool,
+) -> Result<PathBuf, String> {
+    if !dest_dir.exists() {
+        fs::create_dir_all(dest_dir)
+            .map_err(|_| "Le dossier de destination est inaccessible.".to_string())?;
+    }
+    let stem = src
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("fichier");
+    let ext = src
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("");
+    let target = if conflict == "keep_both" {
+        unique_file_path(dest_dir, stem, ext, clean_accents, None)
+    } else {
+        let base = if clean_accents {
+            sanitize_filename(stem)
+        } else {
+            stem.to_string()
+        };
+        if ext.is_empty() {
+            dest_dir.join(base)
+        } else {
+            dest_dir.join(format!("{base}.{ext}"))
+        }
+    };
+    if target.exists() && conflict == "replace" {
+        let _ = fs::remove_file(&target);
+    }
+    move_file_cross_volume(src, &target)?;
+    Ok(target)
+}
+
 async fn run_ytdlp_attempt(
     app: &AppHandle,
     args: &StartDownloadArgs,
     settings: &AppSettings,
     registry: &Arc<ProcessRegistry>,
+    staging_dir: &Path,
     retry_attempt: bool,
+    use_cookies: bool,
 ) -> Result<(bool, bool, String, String), String> {
     let bin = bin_dir();
-    let proc_args = build_download_args(args, settings, &bin, retry_attempt);
+    let proc_args = build_download_args(args, settings, &bin, staging_dir, retry_attempt, use_cookies);
     let effective_mode = if is_soundcloud_url(&args.url) && args.mode == "video" {
         "audio".to_string()
     } else {
@@ -1298,11 +1416,15 @@ pub fn spawn_download(
             args.mode.as_str()
         };
         let conflict = args.conflict_action.as_deref().unwrap_or("replace");
+        let staging_dir = task_staging_dir(&args.task_id);
+        let dest_dir = PathBuf::from(&args.dest_dir);
 
+        // Attempt 1: ALWAYS without browser cookies (clean, fast, zero DB lock errors).
         let (mut success, cancelled, mut final_path, mut full_log) =
-            match run_ytdlp_attempt(&app, &args, &settings, &registry, false).await {
+            match run_ytdlp_attempt(&app, &args, &settings, &registry, &staging_dir, false, false).await {
                 Ok(res) => res,
                 Err(msg) => {
+                    cleanup_task_staging(&args.task_id);
                     crate::send_native_notification(&app, "FlowDL - Échec", &msg);
                     let _ = app.emit(
                         "download-status",
@@ -1331,7 +1453,7 @@ pub fn spawn_download(
             return;
         }
 
-        // Automatic one-shot fallback retry (handles transient SoundCloud 403 / IPv6 / HLS errors, resuming .part files).
+        // Attempt 2: Network/IPv4/SoundCloud transient retry (still cookieless, resuming .part in cache).
         if !success && should_retry_download(&args.url, &full_log) {
             let _ = app.emit(
                 "download-progress",
@@ -1342,7 +1464,7 @@ pub fn spawn_download(
                 }),
             );
             if let Ok((ok2, cancelled2, path2, log2)) =
-                run_ytdlp_attempt(&app, &args, &settings, &registry, true).await
+                run_ytdlp_attempt(&app, &args, &settings, &registry, &staging_dir, true, false).await
             {
                 if cancelled2 {
                     let _ = app.emit(
@@ -1365,6 +1487,49 @@ pub fn spawn_download(
             }
         }
 
+        // Attempt 3: Cookie fallback ONLY if cookieless failed with an eligible error AND user picked a browser.
+        let mut used_cookies = false;
+        if !success
+            && should_try_cookies(classify_error(&full_log))
+            && normalize_cookies_browser(&settings.cookies_browser).is_some()
+        {
+            used_cookies = true;
+            let _ = app.emit(
+                "download-progress",
+                serde_json::json!({
+                    "taskId": args.task_id,
+                    "stage": "retrying",
+                    "status": "Nouvelle tentative avec votre session..."
+                }),
+            );
+            if let Ok((ok3, cancelled3, path3, log3)) =
+                run_ytdlp_attempt(&app, &args, &settings, &registry, &staging_dir, false, true).await
+            {
+                if cancelled3 {
+                    let _ = app.emit(
+                        "download-status",
+                        serde_json::json!({
+                            "taskId": args.task_id,
+                            "success": false,
+                            "cancelled": true,
+                            "status": "Annulé",
+                            "error": "Annulé"
+                        }),
+                    );
+                    return;
+                }
+                success = ok3;
+                if ok3 || !path3.is_empty() {
+                    final_path = path3;
+                }
+                full_log = if ok3 {
+                    log3
+                } else {
+                    format!("{log3}\n{full_log}")
+                };
+            }
+        }
+
         if args.mode == "thumbnail"
             && (final_path.is_empty()
                 || !Path::new(&final_path).exists()
@@ -1372,62 +1537,80 @@ pub fn spawn_download(
             && let Some(ref thumb_url) = args.thumbnail_url
             && thumb_url.starts_with("http")
         {
-            let fallback = unique_file_path(
-                Path::new(&args.dest_dir),
-                "miniature",
-                args.format.as_deref().unwrap_or("jpg"),
-                settings.clean_filenames_accents,
-                None,
-            );
-            if download_file_with_progress(thumb_url, &fallback, |_, _, _| {})
+            let ext = args.format.as_deref().unwrap_or("jpg");
+            let staged_thumb = staging_dir.join(format!("miniature.{ext}"));
+            if download_file_with_progress(thumb_url, &staged_thumb, |_, _, _| {})
                 .await
                 .is_ok()
-                && fallback.exists()
+                && staged_thumb.exists()
             {
-                final_path = fallback.to_string_lossy().into_owned();
+                final_path = staged_thumb.to_string_lossy().into_owned();
                 success = true;
             }
         }
 
         if success {
+            // Look in staging cache (never pollute dest_dir).
             if (final_path.is_empty()
                 || !Path::new(&final_path).exists()
                 || !matches_mode_ext(effective_mode, &final_path))
-                && let Some(found) =
-                    find_most_recent_matching(Path::new(&args.dest_dir), effective_mode)
+                && let Some(found) = find_most_recent_matching(&staging_dir, effective_mode)
             {
                 final_path = found.to_string_lossy().into_owned();
             }
 
-            if !final_path.is_empty() && Path::new(&final_path).exists() {
-                let src = PathBuf::from(&final_path);
-                if let (Some(dir), Some(stem), Some(ext)) = (
-                    src.parent(),
-                    src.file_stem().and_then(|s| s.to_str()),
-                    src.extension().and_then(|s| s.to_str()),
-                ) {
-                    let target = if conflict == "keep_both" {
-                        unique_file_path(dir, stem, ext, settings.clean_filenames_accents, Some(&src))
-                    } else {
-                        let base = if settings.clean_filenames_accents {
-                            sanitize_filename(stem)
-                        } else {
-                            stem.to_string()
-                        };
-                        dir.join(format!("{base}.{ext}"))
-                    };
-                    if normalize_for_cmp(&target) != normalize_for_cmp(&src) {
-                        if target.exists() && conflict == "replace" {
-                            let _ = fs::remove_file(&target);
-                        }
-                        if !target.exists() && fs::rename(&src, &target).is_ok() {
-                            final_path = target.to_string_lossy().into_owned();
-                        }
-                    }
-                }
+            if final_path.is_empty() || !Path::new(&final_path).exists() {
+                cleanup_task_staging(&args.task_id);
+                let msg = "Le fichier final est introuvable après téléchargement.".to_string();
+                crate::send_native_notification(&app, "FlowDL - Échec", &msg);
+                let _ = app.emit(
+                    "download-status",
+                    serde_json::json!({
+                        "taskId": args.task_id,
+                        "success": false,
+                        "error": msg,
+                        "errorKind": "generic",
+                        "status": "Échoué"
+                    }),
+                );
+                return;
             }
 
-            let base_display = Path::new(&final_path)
+            let _ = app.emit(
+                "download-progress",
+                serde_json::json!({
+                    "taskId": args.task_id,
+                    "percent": 99,
+                    "stage": "moving",
+                    "status": "Finalisation dans le dossier..."
+                }),
+            );
+
+            let src = PathBuf::from(&final_path);
+            let moved_path = match finalize_staged_file(&src, &dest_dir, conflict, settings.clean_filenames_accents) {
+                Ok(target) => target,
+                Err(msg) => {
+                    // Keep staging cache intact so the user can retry after fixing folder access!
+                    crate::send_native_notification(&app, "FlowDL - Échec", &msg);
+                    let _ = app.emit(
+                        "download-status",
+                        serde_json::json!({
+                            "taskId": args.task_id,
+                            "success": false,
+                            "error": msg,
+                            "errorKind": "generic",
+                            "status": "Échoué"
+                        }),
+                    );
+                    return;
+                }
+            };
+
+            // Always wipe the staging cache immediately once final file is safely in dest_dir.
+            cleanup_task_staging(&args.task_id);
+
+            let final_str = moved_path.to_string_lossy().into_owned();
+            let base_display = moved_path
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default();
@@ -1442,11 +1625,15 @@ pub fn spawn_download(
                     "taskId": args.task_id,
                     "success": true,
                     "status": "Terminé",
-                    "filePath": final_path
+                    "filePath": final_str
                 }),
             );
         } else {
             let err_kind = classify_error(&full_log);
+            // Only clean staging cache for permanently impossible errors (DRM / private / geo); keep .part for resume!
+            if matches!(err_kind, DownloadErrorKind::Drm | DownloadErrorKind::GeoBlocked) {
+                cleanup_task_staging(&args.task_id);
+            }
             let needs_update = matches!(err_kind, DownloadErrorKind::NeedsUpdate);
             let msg = if args.mode == "thumbnail"
                 && !matches!(
@@ -1467,8 +1654,13 @@ pub fn spawn_download(
             } else {
                 match err_kind {
                     DownloadErrorKind::CookiesError => {
-                        "Lecture de la session navigateur impossible. Fermez-le puis réessayez."
-                            .to_string()
+                        if used_cookies {
+                            "Session navigateur illisible. Fermez le navigateur puis réessayez."
+                                .to_string()
+                        } else {
+                            "Lecture de la session navigateur impossible. Choisissez un autre navigateur dans Paramètres."
+                                .to_string()
+                        }
                     }
                     DownloadErrorKind::Drm => {
                         "Contenu protégé par le diffuseur, téléchargement impossible.".to_string()
@@ -1597,7 +1789,11 @@ mod tests {
             is_resume: Some(false),
         };
         let settings = AppSettings::default();
-        let built = build_download_args(&args, &settings, Path::new("/bin"), true);
+        let staging = Path::new("/tmp/flowdl-test-staging");
+        let built = build_download_args(&args, &settings, Path::new("/bin"), staging, true, false);
+        assert!(built.contains(&"-P".to_string()));
+        assert!(built.iter().any(|a| a.starts_with("home:") && a.contains("flowdl-test-staging")));
+        assert!(built.iter().any(|a| a.starts_with("temp:") && a.contains("flowdl-test-staging")));
         assert!(built.contains(&"-x".to_string()));
         assert!(built.contains(&"320K".to_string()));
         assert!(built.contains(&"--force-ipv4".to_string()));
@@ -1624,11 +1820,24 @@ mod tests {
         };
         let mut settings = AppSettings::default();
         settings.cookies_browser = "Firefox".into();
-        let built = build_download_args(&args, &settings, Path::new("/bin"), false);
+        let staging = Path::new("/tmp/flowdl-test-staging");
+
+        // Cookieless first even when browser is configured.
+        let built_no_cookies = build_download_args(&args, &settings, Path::new("/bin"), staging, false, false);
+        assert!(!built_no_cookies.contains(&"--cookies-from-browser".to_string()));
+
+        // Fallback pass includes cookies.
+        let built = build_download_args(&args, &settings, Path::new("/bin"), staging, false, true);
         assert!(built.contains(&"--cookies-from-browser".to_string()));
         assert!(built.contains(&"firefox".to_string()));
         assert!(built.contains(&"--continue".to_string()));
         assert!(!built.contains(&"--force-overwrites".to_string()));
+
+        assert!(should_try_cookies(DownloadErrorKind::AgeOrLogin));
+        assert!(should_try_cookies(DownloadErrorKind::NeedsUpdate));
+        assert!(!should_try_cookies(DownloadErrorKind::Drm));
+        assert!(!should_try_cookies(DownloadErrorKind::GeoBlocked));
+        assert!(!should_try_cookies(DownloadErrorKind::Network));
 
         assert_eq!(
             classify_error("Sign in to confirm your age"),
@@ -1647,6 +1856,29 @@ mod tests {
             DownloadErrorKind::CookiesError
         );
         assert_eq!(normalize_cookies_browser("unknown"), None);
+    }
+
+    #[test]
+    fn finalize_staged_file_moves_cleanly_and_handles_collisions() {
+        let base = std::env::temp_dir().join(format!("flowdl-stage-test-{}", std::process::id()));
+        let stage = base.join("staging");
+        let dest = base.join("dest");
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&stage).unwrap();
+        fs::create_dir_all(&dest).unwrap();
+
+        let src = stage.join("Été track.mp3");
+        fs::write(&src, b"hello").unwrap();
+        let moved = finalize_staged_file(&src, &dest, "keep_both", true).unwrap();
+        assert!(moved.exists());
+        assert!(!src.exists());
+
+        let src2 = stage.join("Été track.mp3");
+        fs::write(&src2, b"world").unwrap();
+        let moved2 = finalize_staged_file(&src2, &dest, "keep_both", true).unwrap();
+        assert!(moved2.exists());
+        assert_ne!(moved, moved2);
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[tokio::test]

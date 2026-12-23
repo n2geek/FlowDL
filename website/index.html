@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>FlowDL · Vidéos, audio et miniatures</title>
-  <meta name="description" content="Téléchargez vos vidéos, musiques et miniatures sur macOS et Windows." />
+  <meta name="description" content="Téléchargez vos vidéos, musiques et miniatures sur macOS Apple Silicon et Windows." />
   <meta name="theme-color" content="#04070f" />
   <link rel="icon" type="image/png" href="logo.png" />
   <link rel="stylesheet" href="styles.css" />
@@ -18,10 +18,10 @@
       </a>
 
       <nav class="nav-links" aria-label="Navigation principale">
+        <a href="#parcours">Découvrir</a>
         <a href="#downloads">Téléchargements</a>
         <a href="#install-guide">Installation</a>
         <a href="#changelog">Nouveautés</a>
-        <a href="#features">Fonctionnalités</a>
       </nav>
 
       <div class="nav-actions">
@@ -43,29 +43,32 @@
   </header>
 
   <main id="top">
-    <!-- HERO -->
+    <!-- SPLIT ABOVE-THE-FOLD HERO -->
     <section class="hero">
-      <div class="container hero-inner">
-        <a href="https://github.com/n2geek/FlowDL/releases/latest" target="_blank" rel="noopener noreferrer" class="version-link">
-          <span class="version-pill gh-version" id="nav-version">v2.2.1</span>
-          <span>Dernière version</span>
-        </a>
-
-        <h1 class="hero-title">Téléchargez vos médias simplement.</h1>
-        <p class="hero-lead">Vidéos, musiques et miniatures sur macOS et Windows.</p>
-
-        <div class="hero-cta">
-          <a id="hero-download-btn" href="https://github.com/n2geek/FlowDL/releases/latest/download/FlowDL-macOS-arm64.dmg" class="btn btn-primary btn-lg">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>
-            </svg>
-            <span id="hero-download-label">Télécharger FlowDL</span>
-            <span class="btn-meta" id="hero-download-meta">macOS</span>
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <a href="#changelog" class="version-link">
+            <span class="version-pill gh-version" id="nav-version">v2.3.0</span>
+            <span>Voir les nouveautés</span>
           </a>
-          <a href="#downloads" class="cta-alt">Autres versions</a>
+
+          <h1 class="hero-title">Vos vidéos, musiques et miniatures.<br />En un clic.</h1>
+          <p class="hero-lead">Une application sobre pour enregistrer vos médias sur macOS et Windows, en gardant vos dossiers propres.</p>
+
+          <div class="hero-cta">
+            <a id="hero-download-btn" href="https://github.com/n2geek/FlowDL/releases/latest/download/FlowDL-macOS-arm64.dmg" class="btn btn-primary btn-lg">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>
+              </svg>
+              <span id="hero-download-label">Télécharger FlowDL</span>
+              <span class="btn-meta" id="hero-download-meta">macOS</span>
+            </a>
+            <a href="#downloads" class="cta-alt">Toutes les plateformes</a>
+          </div>
+
+          <p class="hero-compat">Compatible macOS Apple Silicon (M1 à M4) et Windows 10 / 11.</p>
         </div>
 
-        <!-- PROMO VIDEO -->
         <div id="decouvrir" class="promo-block">
           <div class="promo-head">
             <span class="promo-label">Découvrir FlowDL</span>
@@ -86,31 +89,117 @@
               class="promo-play"
               aria-label="Lire la vidéo Découvrir FlowDL"
             >
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
                 <path d="M8 5.5v13l10.5-6.5L8 5.5z"/>
               </svg>
               <span>Lire la vidéo</span>
             </button>
           </div>
         </div>
+      </div>
+    </section>
 
-        <!-- REAL SCREENSHOT SHOWCASE (no fake HTML chrome) -->
-        <div class="showcase">
-          <div class="segmented" role="tablist" aria-label="Captures de l'application">
-            <button class="seg-btn active" role="tab" aria-selected="true" data-shot="app-video.png" data-alt="FlowDL, onglet Vidéos">Vidéos</button>
-            <button class="seg-btn" role="tab" aria-selected="false" data-shot="app-audio.png" data-alt="FlowDL, onglet Audios">Audios</button>
-            <button class="seg-btn" role="tab" aria-selected="false" data-shot="app-thumbnail.png" data-alt="FlowDL, onglet Miniatures">Miniatures</button>
-            <button class="seg-btn" role="tab" aria-selected="false" data-shot="app-settings.png" data-alt="FlowDL, onglet Paramètres">Paramètres</button>
+    <!-- SCROLLYTELLING REAL-APP WALKTHROUGH -->
+    <section id="parcours" class="section border-top story-section">
+      <div class="container">
+        <div class="section-head reveal">
+          <h2>Chaque écran, pensé pour aller vite.</h2>
+          <p>Faites défiler pour découvrir le fonctionnement de FlowDL.</p>
+        </div>
+
+        <div class="story-layout">
+          <div class="story-steps">
+            <article class="story-step is-active" data-step="0">
+              <span class="step-kicker">01 · Vidéos</span>
+              <h3>Jusqu'en 4K, sans fichier parasite.</h3>
+              <p>Collez un lien YouTube, Vimeo, TikTok ou Twitch, choisissez le format (MP4, MKV, WebM) et la qualité. Tout se prépare dans un cache temporaire puis arrive proprement dans votre dossier une fois prêt.</p>
+              <figure class="story-mobile-shot">
+                <img src="app-video.png" alt="FlowDL, onglet Vidéos" loading="lazy" />
+              </figure>
+            </article>
+
+            <article class="story-step" data-step="1">
+              <span class="step-kicker">02 · Audios</span>
+              <h3>Votre musique, prête à écouter.</h3>
+              <p>Récupérez vos pistes en MP3, M4A, FLAC, WAV ou Opus avec titre, artiste et pochette intégrée. Lancez plusieurs titres d'affilée : la file intelligente gère la cadence et reprend en un clic après une coupure.</p>
+              <figure class="story-mobile-shot">
+                <img src="app-audio.png" alt="FlowDL, onglet Audios" loading="lazy" />
+              </figure>
+            </article>
+
+            <article class="story-step" data-step="2">
+              <span class="step-kicker">03 · Miniatures</span>
+              <h3>L'aperçu avant d'enregistrer.</h3>
+              <p>Visualisez la couverture immédiatement, puis exportez-la en JPG, PNG ou WebP. Retrouvez ensuite tous vos fichiers dans l'historique avec détection automatique s'ils ont été déplacés.</p>
+              <figure class="story-mobile-shot">
+                <img src="app-thumbnail.png" alt="FlowDL, onglet Miniatures" loading="lazy" />
+              </figure>
+            </article>
+
+            <article class="story-step" data-step="3">
+              <span class="step-kicker">04 · Paramètres</span>
+              <h3>Discret et toujours à jour.</h3>
+              <p>Gardez FlowDL accessible depuis la barre des menus macOS (avec masquage du Dock), réglez le nombre de téléchargements simultanés et profitez de mises à jour automatiques.</p>
+              <figure class="story-mobile-shot">
+                <img src="app-settings.png" alt="FlowDL, onglet Paramètres" loading="lazy" />
+              </figure>
+            </article>
           </div>
 
-          <figure class="shot-frame">
-            <img id="showcase-img" src="app-video.png" alt="FlowDL, onglet Vidéos" />
-          </figure>
+          <div class="story-visual">
+            <div class="story-sticky">
+              <div class="story-rail" role="tablist" aria-label="Étapes de présentation">
+                <div class="story-rail-track"><span id="story-rail-fill"></span></div>
+                <div class="story-rail-btns">
+                  <button type="button" class="story-dot is-active" data-story-jump="0">Vidéos</button>
+                  <button type="button" class="story-dot" data-story-jump="1">Audios</button>
+                  <button type="button" class="story-dot" data-story-jump="2">Miniatures</button>
+                  <button type="button" class="story-dot" data-story-jump="3">Paramètres</button>
+                </div>
+              </div>
+
+              <div class="story-frame" aria-live="polite">
+                <img src="app-video.png" alt="FlowDL, onglet Vidéos" class="story-img is-active" data-step-img="0" />
+                <img src="app-audio.png" alt="FlowDL, onglet Audios" class="story-img" data-step-img="1" />
+                <img src="app-thumbnail.png" alt="FlowDL, onglet Miniatures" class="story-img" data-step-img="2" />
+                <img src="app-settings.png" alt="FlowDL, onglet Paramètres" class="story-img" data-step-img="3" />
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- DOWNLOADS -->
+    <!-- KEY HIGHLIGHTS (open hairline strip) -->
+    <section class="section border-top strip-section">
+      <div class="container">
+        <div class="features-grid reveal">
+          <div class="feature">
+            <svg viewBox="0 0 24 24" class="feat-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+            </svg>
+            <h3>Dossier toujours propre</h3>
+            <p>Les fichiers temporaires restent en cache puis sont effacés dès que votre média est prêt.</p>
+          </div>
+          <div class="feature">
+            <svg viewBox="0 0 24 24" class="feat-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
+            </svg>
+            <h3>Reprise instantanée</h3>
+            <p>Une coupure réseau ? Reprenez au pourcentage près sans tout recommencer.</p>
+          </div>
+          <div class="feature">
+            <svg viewBox="0 0 24 24" class="feat-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 13v8"/><path d="m8 17 4 4 4-4"/><path d="M20 16.5A4.5 4.5 0 0 0 17.5 8h-1.8A7 7 0 1 0 4 14.9"/>
+            </svg>
+            <h3>Mises à jour fluides</h3>
+            <p>FlowDL installe les nouvelles versions et redémarre tout seul sur macOS et Windows.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DOWNLOADS (Apple Silicon + Windows ONLY) -->
     <section id="downloads" class="section border-top">
       <div class="container">
         <div class="section-head reveal">
@@ -118,7 +207,7 @@
           <p>Choisissez la version adaptée à votre ordinateur.</p>
         </div>
 
-        <div class="dl-grid reveal">
+        <div class="dl-grid dl-grid-2 reveal">
           <article class="dl-card" data-platform-card="mac-arm64">
             <div class="dl-top">
               <span class="dl-icon" aria-hidden="true">
@@ -129,7 +218,7 @@
               <span class="rec-pill">Recommandé</span>
             </div>
             <h3>macOS Apple Silicon</h3>
-            <p class="dl-sub">Mac M1, M2, M3, M4</p>
+            <p class="dl-sub">Mac à puce Apple M1, M2, M3 ou M4</p>
             <div class="dl-meta">
               <span id="file-mac-arm64">FlowDL-macOS-arm64.dmg</span>
               <span id="size-mac-arm64"></span>
@@ -137,29 +226,7 @@
             <a id="btn-mac-arm64" href="https://github.com/n2geek/FlowDL/releases/latest/download/FlowDL-macOS-arm64.dmg" class="btn btn-secondary btn-block">Télécharger</a>
             <div class="dl-links">
               <a id="zip-mac-arm64" href="https://github.com/n2geek/FlowDL/releases/latest/download/FlowDL-macOS-arm64.zip">Archive .zip</a>
-              <a href="#install-guide" data-jump-guide="mac-arm64">Guide</a>
-            </div>
-          </article>
-
-          <article class="dl-card" data-platform-card="mac-x64">
-            <div class="dl-top">
-              <span class="dl-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-                  <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.58.68-1.1 1.79-.96 2.84 1.04.08 2.08-.52 2.72-1.3"/>
-                </svg>
-              </span>
-              <span class="intel-pill">Finale v2.2.1</span>
-            </div>
-            <h3>macOS Intel</h3>
-            <p class="dl-sub">Mac à processeur Intel · v2.2.1</p>
-            <div class="dl-meta">
-              <span id="file-mac-x64">FlowDL-macOS-x64.dmg</span>
-              <span id="size-mac-x64"></span>
-            </div>
-            <a id="btn-mac-x64" href="https://github.com/n2geek/FlowDL/releases/download/v2.2.1/FlowDL-macOS-x64.dmg" class="btn btn-secondary btn-block">Télécharger v2.2.1</a>
-            <div class="dl-links">
-              <a id="zip-mac-x64" href="https://github.com/n2geek/FlowDL/releases/download/v2.2.1/FlowDL-macOS-x64.zip">Archive .zip</a>
-              <a href="#install-guide" data-jump-guide="mac-x64">Guide</a>
+              <a href="#install-guide" data-jump-guide="mac-arm64">Guide d'installation</a>
             </div>
           </article>
 
@@ -181,15 +248,10 @@
             <a id="btn-win-x64" href="https://github.com/n2geek/FlowDL/releases/latest/download/FlowDL_Setup_x64.exe" class="btn btn-secondary btn-block">Télécharger</a>
             <div class="dl-links">
               <a id="zip-win-x64" href="https://github.com/n2geek/FlowDL/releases/latest/download/FlowDL-Windows-x64-portable.zip">Version portable</a>
-              <a href="#install-guide" data-jump-guide="win-x64">Guide</a>
+              <a href="#install-guide" data-jump-guide="win-x64">Guide d'installation</a>
             </div>
           </article>
         </div>
-
-        <p class="helper-line">
-          Sur Mac, ouvrez le menu Pomme puis <strong>À propos de ce Mac</strong> pour identifier votre puce.
-          <a href="https://github.com/n2geek/FlowDL/releases" target="_blank" rel="noopener noreferrer">Toutes les versions</a>
-        </p>
       </div>
     </section>
 
@@ -215,7 +277,7 @@
                 <span class="step-index">1</span>
                 <div>
                   <h3>Glisser dans Applications</h3>
-                  <p>Ouvrez <code id="guide-dmg-name">FlowDL-macOS-arm64.dmg</code> et déposez FlowDL dans le dossier Applications.</p>
+                  <p>Ouvrez <code>FlowDL-macOS-arm64.dmg</code> et déposez FlowDL dans le dossier Applications.</p>
                 </div>
               </div>
               <figure class="guide-shot">
@@ -256,7 +318,7 @@
               </div>
               <div class="win-note-list">
                 <p><strong>Premier lancement :</strong> FlowDL prépare ses outils de téléchargement automatiquement.</p>
-                <p><strong>Mises à jour :</strong> l'application vous prévient dès qu'une nouvelle version est disponible.</p>
+                <p><strong>Mises à jour :</strong> les nouvelles versions s'installent et redémarrent FlowDL automatiquement.</p>
               </div>
             </div>
 
@@ -295,68 +357,19 @@
       </div>
     </section>
 
-    <!-- FEATURES -->
-    <section id="features" class="section border-top">
-      <div class="container">
-        <div class="section-head reveal">
-          <h2>L'essentiel, sans surcharge</h2>
-        </div>
-
-        <div class="features-grid reveal">
-          <div class="feature">
-            <svg viewBox="0 0 24 24" class="feat-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="2" y="5" width="14" height="14" rx="2.5"/><path d="m16 10 6-3.5v11L16 14z"/>
-            </svg>
-            <h3>Vidéos jusqu'en 4K</h3>
-            <p>MP4, MKV ou WebM dans la résolution de votre choix.</p>
-          </div>
-          <div class="feature">
-            <svg viewBox="0 0 24 24" class="feat-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
-            </svg>
-            <h3>Audio et pochettes</h3>
-            <p>MP3, M4A, FLAC, WAV ou Opus avec titre, artiste et couverture.</p>
-          </div>
-          <div class="feature">
-            <svg viewBox="0 0 24 24" class="feat-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>
-            </svg>
-            <h3>Playlists</h3>
-            <p>Téléchargez une sélection précise ou la liste complète.</p>
-          </div>
-          <div class="feature">
-            <svg viewBox="0 0 24 24" class="feat-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="3" width="18" height="18" rx="2.5"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L5 21"/>
-            </svg>
-            <h3>Miniatures</h3>
-            <p>Aperçu immédiat et enregistrement en JPG, PNG ou WebP.</p>
-          </div>
-          <div class="feature">
-            <svg viewBox="0 0 24 24" class="feat-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>
-            </svg>
-            <h3>Historique</h3>
-            <p>Recherche rapide, ouverture du fichier ou de son dossier.</p>
-          </div>
-          <div class="feature">
-            <svg viewBox="0 0 24 24" class="feat-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M17.9 17.9A10.1 10.1 0 0 1 12 20c-7 0-11-8-11-8a18.5 18.5 0 0 1 5.1-5.9"/><path d="M9.9 4.2A9.1 9.1 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.2 3.2"/><path d="m1 1 22 22"/>
-            </svg>
-            <h3>Discret sur macOS</h3>
-            <p>Reste dans la barre des menus et peut disparaître du Dock.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
     <!-- FAQ -->
     <section id="faq" class="section border-top">
       <div class="container faq-wrap reveal">
         <h2>Questions fréquentes</h2>
 
         <details class="faq-item">
-          <summary>Comment savoir quel Mac j'utilise ?</summary>
-          <p>Cliquez sur le menu Pomme puis <strong>À propos de ce Mac</strong>. Si une puce Apple (M1 à M4) apparaît, choisissez <strong>Apple Silicon</strong>. Sinon, la dernière version pour Mac <strong>Intel</strong> est la <strong>v2.2.1</strong>.</p>
+          <summary>Pourquoi mon dossier reste-t-il propre pendant un téléchargement ?</summary>
+          <p>FlowDL place tous les fichiers temporaires dans un cache dédié et déplace uniquement le fichier final une fois prêt, puis vide ce cache automatiquement.</p>
+        </details>
+
+        <details class="faq-item">
+          <summary>Comment fonctionnent les mises à jour ?</summary>
+          <p>Dès qu'une version est disponible, FlowDL la télécharge, remplace l'ancienne version automatiquement puis redémarre sur macOS et Windows.</p>
         </details>
 
         <details class="faq-item">
@@ -377,13 +390,15 @@
       <div class="footer-brand">
         <img src="logo.png" alt="" width="20" height="20" />
         <strong>FlowDL</strong>
-        <span class="gh-version">v2.2.1</span>
+        <span class="gh-version">v2.3.0</span>
       </div>
       <div class="footer-links">
         <a href="#downloads">Télécharger</a>
         <a href="#install-guide">Installation</a>
         <a href="#changelog">Nouveautés</a>
-        <a href="https://github.com/n2geek/FlowDL/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="mentions-legales.html">Mentions légales</a>
+        <a href="confidentialite.html">Confidentialité</a>
+        <a href="conditions.html">Conditions</a>
         <a href="https://github.com/n2geek/FlowDL" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
     </div>

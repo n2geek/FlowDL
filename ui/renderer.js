@@ -4,7 +4,7 @@ let currentSettings = {};
 let appHistory = [];
 let activeTab = 'tab-video';
 let activeHistoryFilter = 'all';
-let currentAppVersion = '2.2.1';
+let currentAppVersion = '2.3.0';
 const activeTasks = new Map();
 const downloadQueueOrder = [];
 const tabOrder = ['tab-video', 'tab-audio', 'tab-thumbnail', 'tab-history', 'tab-settings'];
@@ -170,6 +170,13 @@ window.addEventListener('resize', () => {
   positionNavIndicator(activeBtn, true);
 });
 
+function clearPanelTransitionTimer(panel) {
+  if (panel && panel.__transTimer) {
+    window.clearTimeout(panel.__transTimer);
+    panel.__transTimer = null;
+  }
+}
+
 function switchTab(tabId) {
   if (tabId === activeTab) return;
   const prevIdx = tabOrder.indexOf(activeTab);
@@ -187,24 +194,29 @@ function switchTab(tabId) {
   });
 
   if (prevPanel) {
-    prevPanel.classList.remove('active', 'enter-from-right', 'enter-from-left', 'is-staggering', 'exit-to-left', 'exit-to-right');
+    clearPanelTransitionTimer(prevPanel);
+    prevPanel.classList.remove('active', 'enter-from-right', 'enter-from-left', 'exit-to-left', 'exit-to-right');
+    void prevPanel.offsetWidth;
     prevPanel.classList.add(goingRight ? 'exit-to-left' : 'exit-to-right');
-    window.setTimeout(() => {
+    prevPanel.__transTimer = window.setTimeout(() => {
       prevPanel.classList.remove('exit-to-left', 'exit-to-right');
-    }, 220);
+      prevPanel.__transTimer = null;
+    }, 160);
   }
 
   if (nextPanel) {
-    nextPanel.classList.remove('exit-to-left', 'exit-to-right', 'enter-from-right', 'enter-from-left', 'is-staggering');
-    // Force reflow so rapid switches replay transitions cleanly
+    clearPanelTransitionTimer(nextPanel);
+    nextPanel.classList.remove('exit-to-left', 'exit-to-right', 'enter-from-right', 'enter-from-left');
     void nextPanel.offsetWidth;
-    nextPanel.classList.add('active', goingRight ? 'enter-from-right' : 'enter-from-left', 'is-staggering');
-    window.setTimeout(() => {
-      nextPanel.classList.remove('enter-from-right', 'enter-from-left', 'is-staggering');
-    }, 420);
+    nextPanel.classList.add('active', goingRight ? 'enter-from-right' : 'enter-from-left');
+    nextPanel.__transTimer = window.setTimeout(() => {
+      nextPanel.classList.remove('enter-from-right', 'enter-from-left');
+      nextPanel.__transTimer = null;
+    }, 240);
   }
 
   if (tabId === 'tab-history') reloadHistoryUI();
+  else if (tabId === 'tab-video' || tabId === 'tab-audio' || tabId === 'tab-thumbnail') refreshFinishedFilesStatus();
 }
 
 // --------------------------------------------------
@@ -685,9 +697,9 @@ function syncDownloadDirectories(dir) {
 function updateCookiesHint(browserValue) {
   if (!elements.settingCookiesHint) return;
   if (!browserValue || browserValue === 'none') {
-    elements.settingCookiesHint.textContent = "Utile pour les contenus soumis à une limite d'âge ou réservés aux membres.";
+    elements.settingCookiesHint.textContent = 'Utilisée uniquement en secours si un lien exige une connexion.';
   } else {
-    elements.settingCookiesHint.textContent = 'Votre session reste sur votre ordinateur et est utilisée uniquement au téléchargement.';
+    elements.settingCookiesHint.textContent = 'Essai sans session d\'abord, puis lecture locale uniquement si nécessaire.';
   }
 }
 
@@ -963,7 +975,7 @@ function updateQueueHeaders() {
     const tasks = Array.from(activeTasks.values()).filter((t) => t.mode === mode && t.inDom !== false);
     const running = tasks.filter((t) => t.status === 'downloading' || t.status === 'preparing').length;
     const queued = tasks.filter((t) => t.status === 'queued').length;
-    const done = tasks.filter((t) => t.status === 'finished' || t.status === 'failed' || t.status === 'cancelled').length;
+    const done = tasks.filter((t) => t.status === 'finished' || t.status === 'missing' || t.status === 'failed' || t.status === 'cancelled').length;
 
     if (summaryEl) {
       const parts = [];
@@ -986,7 +998,7 @@ function clearFinishedInPane(mode) {
   const container = getQueueContainer(mode);
   if (!container) return;
   Array.from(activeTasks.values())
-    .filter((t) => t.mode === mode && (t.status === 'finished' || t.status === 'failed' || t.status === 'cancelled'))
+    .filter((t) => t.mode === mode && (t.status === 'finished' || t.status === 'missing' || t.status === 'failed' || t.status === 'cancelled'))
     .forEach((t) => {
       const card = document.getElementById(t.id);
       if (card) removeTaskCardElement(card, container, t.id);
@@ -998,6 +1010,9 @@ function clearFinishedInPane(mode) {
 function removeTaskCardElement(card, container, taskId) {
   const task = activeTasks.get(taskId);
   if (task) task.inDom = false;
+  if (window.api.cleanupTaskCache) {
+    window.api.cleanupTaskCache(taskId).catch(() => {});
+  }
   card.classList.add('is-removing');
   window.setTimeout(() => {
     card.remove();
@@ -1026,6 +1041,7 @@ function setCardVisualState(taskId, stateName, statusText, opts = {}) {
 
   card.classList.toggle('is-active', stateName === 'preparing' || stateName === 'downloading');
   card.classList.toggle('is-failed', stateName === 'error');
+  card.classList.toggle('is-missing', stateName === 'missing');
 
   if (dot) {
     dot.className = 'status-live-dot';
@@ -1036,12 +1052,12 @@ function setCardVisualState(taskId, stateName, statusText, opts = {}) {
     if (statusText !== undefined) statusEl.innerText = statusText;
     if (stateName === 'finished') statusEl.style.color = '#34d399';
     else if (stateName === 'error') statusEl.style.color = '#f43f5e';
-    else if (stateName === 'cancelled') statusEl.style.color = '#fbbf24';
+    else if (stateName === 'cancelled' || stateName === 'missing') statusEl.style.color = '#fbbf24';
     else if (stateName === 'queued') statusEl.style.color = 'var(--text-muted)';
     else statusEl.style.color = '';
   }
   if (pb) {
-    pb.classList.remove('indeterminate', 'active', 'queued', 'finished', 'error', 'cancelled');
+    pb.classList.remove('indeterminate', 'active', 'queued', 'finished', 'error', 'cancelled', 'missing');
     if (opts.indeterminate) {
       pb.classList.add('indeterminate');
       pb.style.width = '38%';
@@ -1058,6 +1074,9 @@ function setCardVisualState(taskId, stateName, statusText, opts = {}) {
       pb.style.width = '100%';
     } else if (stateName === 'cancelled') {
       pb.classList.add('cancelled');
+      pb.style.width = '100%';
+    } else if (stateName === 'missing') {
+      pb.classList.add('missing');
       pb.style.width = '100%';
     }
   }
@@ -1501,6 +1520,12 @@ function attachSuggestionButton(taskId, metadata) {
       customAlert('En cours', 'Attendez la fin du téléchargement pour renommer.');
       return;
     }
+    const exists = await window.api.checkFileExists(task.filePath).catch(() => ({ exists: true }));
+    if (exists && exists.exists === false) {
+      markTaskCardMissing(taskId);
+      reloadHistoryUI();
+      return;
+    }
     const res = await window.api.renameFile({ oldPath: task.filePath, newName: parsed.suggestedTitle });
     if (res.success) {
       task.filePath = res.newPath;
@@ -1611,6 +1636,63 @@ function updateTaskCardError(taskId, msg, errorKind = 'generic', needsUpdate = f
   updateQueueHeaders();
 }
 
+function markTaskCardMissing(taskId) {
+  const card = document.getElementById(taskId);
+  const task = activeTasks.get(taskId);
+  if (!card || !task || task.status === 'missing') return;
+  task.status = 'missing';
+  activeTasks.set(taskId, task);
+  setCardVisualState(taskId, 'missing', 'Fichier déplacé ou supprimé', { percentText: '' });
+  const sug = card.querySelector('.btn-suggest-rename');
+  if (sug) sug.remove();
+  const details = card.querySelector('.item-details');
+  if (details) {
+    const oldActions = card.querySelector('.item-actions');
+    if (oldActions) oldActions.remove();
+    const actionsRow = document.createElement('div');
+    actionsRow.className = 'item-actions';
+    actionsRow.innerHTML = `
+      <button class="btn-action btn-retry" type="button">${svgIcon('refresh')}<span>Retélécharger</span></button>
+    `;
+    actionsRow.querySelector('.btn-retry').addEventListener('click', () => {
+      task.isResume = false;
+      task.cancelledBeforeStart = false;
+      const oldA = card.querySelector('.item-actions');
+      if (oldA) oldA.remove();
+      enqueueDownload(taskId);
+    });
+    details.appendChild(actionsRow);
+  }
+  updateQueueHeaders();
+}
+
+async function refreshFinishedFilesStatus() {
+  const candidates = Array.from(activeTasks.values()).filter(
+    (t) => t.inDom !== false && t.filePath && (t.status === 'finished' || t.status === 'missing')
+  );
+  await Promise.all(
+    candidates.map(async (t) => {
+      try {
+        const res = await window.api.checkFileExists(t.filePath);
+        if (res && res.exists === false && t.status === 'finished') {
+          markTaskCardMissing(t.id);
+        } else if (res && res.exists === true && t.status === 'missing') {
+          setCardVisualState(t.id, 'finished', 'Terminé', { percentText: '100%' });
+          const card = document.getElementById(t.id);
+          const oldA = card?.querySelector('.item-actions');
+          if (oldA) oldA.remove();
+          makeTaskCardInteractive(t.id, t.filePath);
+        }
+      } catch (_) {}
+    })
+  );
+}
+
+window.addEventListener('focus', () => {
+  refreshFinishedFilesStatus();
+  if (activeTab === 'tab-history') reloadHistoryUI();
+});
+
 function makeTaskCardInteractive(taskId, filePath) {
   const card = document.getElementById(taskId);
   if (!card) return;
@@ -1632,15 +1714,41 @@ function makeTaskCardInteractive(taskId, filePath) {
     <button class="btn-action btn-rename" type="button">${svgIcon('edit')}<span>Renommer</span></button>
   `;
   actionsRow.querySelector('.btn-open').addEventListener('click', async () => {
-    const res = await window.api.openFile(activeTasks.get(taskId).filePath);
-    if (!res.success) customAlert('Erreur', res.error);
+    const t = activeTasks.get(taskId);
+    const exists = await window.api.checkFileExists(t.filePath).catch(() => ({ exists: true }));
+    if (exists && exists.exists === false) {
+      markTaskCardMissing(taskId);
+      reloadHistoryUI();
+      return;
+    }
+    const res = await window.api.openFile(t.filePath);
+    if (!res.success) {
+      markTaskCardMissing(taskId);
+      reloadHistoryUI();
+    }
   });
   actionsRow.querySelector('.btn-show-folder').addEventListener('click', async () => {
-    const res = await window.api.showInFolder(activeTasks.get(taskId).filePath);
-    if (!res.success) customAlert('Erreur', res.error);
+    const t = activeTasks.get(taskId);
+    const exists = await window.api.checkFileExists(t.filePath).catch(() => ({ exists: true }));
+    if (exists && exists.exists === false) {
+      markTaskCardMissing(taskId);
+      reloadHistoryUI();
+      return;
+    }
+    const res = await window.api.showInFolder(t.filePath);
+    if (!res.success) {
+      markTaskCardMissing(taskId);
+      reloadHistoryUI();
+    }
   });
   actionsRow.querySelector('.btn-rename').addEventListener('click', async () => {
     const t = activeTasks.get(taskId);
+    const exists = await window.api.checkFileExists(t.filePath).catch(() => ({ exists: true }));
+    if (exists && exists.exists === false) {
+      markTaskCardMissing(taskId);
+      reloadHistoryUI();
+      return;
+    }
     const newName = await customPrompt('Renommer', 'Nouveau nom du fichier :', titleEl.innerText);
     if (newName && newName.trim()) {
       const res = await window.api.renameFile({ oldPath: t.filePath, newName: newName.trim() });
@@ -1658,6 +1766,7 @@ function makeTaskCardInteractive(taskId, filePath) {
         reloadHistoryUI();
       } else {
         customAlert('Erreur', res.error);
+        refreshFinishedFilesStatus();
       }
     }
   });
@@ -1753,8 +1862,8 @@ function renderHistoryList() {
     const modeLabel = item.mode === 'audio' ? 'Audio' : item.mode === 'thumbnail' ? 'Miniature' : 'Vidéo';
     const fmt = item.format ? ` · ${item.format.toUpperCase()}` : '';
     const statusHtml = item.fileExists
-      ? '<span class="status-dot exists">Présent</span>'
-      : '<span class="status-dot missing">Introuvable</span>';
+      ? '<span class="status-dot exists" title="Le fichier est présent dans votre dossier">Présent</span>'
+      : '<span class="status-dot missing" title="Le fichier a été déplacé ou supprimé">Déplacé ou supprimé</span>';
     const thumbSrc = item.thumbnail && item.thumbnail !== 'icone.png'
       ? item.thumbnail
       : extractYouTubeThumbnail(item.url) || 'icone.png';
@@ -1779,11 +1888,17 @@ function renderHistoryList() {
     if (item.fileExists) {
       row.querySelector('.btn-open-history').addEventListener('click', async () => {
         const res = await window.api.openFile(item.filePath);
-        if (!res.success) customAlert('Erreur', res.error);
+        if (!res.success) {
+          reloadHistoryUI();
+          refreshFinishedFilesStatus();
+        }
       });
       row.querySelector('.btn-folder-history').addEventListener('click', async () => {
         const res = await window.api.showInFolder(item.filePath);
-        if (!res.success) customAlert('Erreur', res.error);
+        if (!res.success) {
+          reloadHistoryUI();
+          refreshFinishedFilesStatus();
+        }
       });
     }
     row.querySelector('.btn-delete-history').addEventListener('click', async () => {

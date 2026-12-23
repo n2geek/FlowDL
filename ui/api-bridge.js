@@ -73,6 +73,7 @@
     getInstalledBrowsers: () => invoke('get_installed_browsers'),
     startDownload: (args) => invoke('start_download', { args }),
     cancelDownload: (taskId) => invoke('cancel_download', { taskId }),
+    cleanupTaskCache: (taskId) => invoke('cleanup_task_cache', { taskId }),
 
     openFile: (filePath) => invoke('open_file', { filePath }),
     showInFolder: (filePath) => invoke('show_in_folder', { filePath }),

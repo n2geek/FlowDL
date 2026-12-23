@@ -73,6 +73,66 @@ pub fn app_data_dir() -> PathBuf {
     fallback
 }
 
+pub fn app_cache_dir() -> PathBuf {
+    if let Some(proj) = ProjectDirs::from("com", "n2geek", "FlowDL") {
+        let dir = proj.cache_dir().to_path_buf();
+        let _ = std::fs::create_dir_all(&dir);
+        return dir;
+    }
+    let fallback = app_data_dir().join("cache");
+    let _ = std::fs::create_dir_all(&fallback);
+    fallback
+}
+
+pub fn staging_root_dir() -> PathBuf {
+    let dir = app_cache_dir().join("staging");
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
+pub fn task_staging_dir(task_id: &str) -> PathBuf {
+    let safe_id: String = task_id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+        .collect();
+    let folder = if safe_id.is_empty() {
+        "task_default".to_string()
+    } else {
+        safe_id
+    };
+    let dir = staging_root_dir().join(folder);
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
+pub fn cleanup_task_staging(task_id: &str) {
+    let safe_id: String = task_id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+        .collect();
+    if safe_id.is_empty() {
+        return;
+    }
+    let dir = staging_root_dir().join(safe_id);
+    if dir.exists() {
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+pub fn cleanup_all_staging() {
+    let root = app_cache_dir().join("staging");
+    if root.exists() {
+        let _ = std::fs::remove_dir_all(&root);
+    }
+    let _ = std::fs::create_dir_all(&root);
+}
+
+pub fn update_cache_dir() -> PathBuf {
+    let dir = app_cache_dir().join("update");
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
 /// Legacy Electron userData directory (`flow-dl`), used for one-time migration.
 pub fn legacy_electron_data_dir() -> Option<PathBuf> {
     let base = BaseDirs::new()?;
@@ -261,20 +321,56 @@ pub fn kill_process_tree(pid: u32) {
     }
 }
 
-pub fn update_asset_matches(asset_name: &str) -> bool {
+pub fn is_windows_portable() -> bool {
+    if !cfg!(target_os = "windows") {
+        return false;
+    }
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
+    };
+    let Some(dir) = exe.parent() else {
+        return false;
+    };
+    // Inno Setup writes unins000.exe alongside the installed executable.
+    !dir.join("unins000.exe").exists()
+}
+
+/// Lower number = preferred auto-update package for seamless silent install.
+pub fn update_asset_priority(asset_name: &str) -> Option<u8> {
     let lower = asset_name.to_ascii_lowercase();
     match (current_os(), current_arch()) {
         (PlatformOs::Windows, _) => {
-            lower.ends_with(".exe") && !lower.contains("arm64")
+            let is_setup = lower.ends_with(".exe") && !lower.contains("arm64");
+            let is_portable = lower.ends_with(".zip") && lower.contains("win") && !lower.contains("arm64");
+            if is_windows_portable() {
+                if is_portable {
+                    Some(0)
+                } else if is_setup {
+                    Some(1)
+                } else {
+                    None
+                }
+            } else if is_setup {
+                Some(0)
+            } else if is_portable {
+                Some(1)
+            } else {
+                None
+            }
         }
         (PlatformOs::MacOs, PlatformArch::Arm64) => {
-            lower.ends_with(".dmg")
-                && (lower.contains("arm64") || lower.contains("aarch64") || lower.contains("apple-silicon"))
+            let is_arm = lower.contains("arm64") || lower.contains("aarch64") || lower.contains("apple-silicon");
+            if !is_arm {
+                return None;
+            }
+            if lower.ends_with(".zip") {
+                Some(0)
+            } else if lower.ends_with(".dmg") {
+                Some(1)
+            } else {
+                None
+            }
         }
-        (PlatformOs::MacOs, PlatformArch::X64) => {
-            lower.ends_with(".dmg")
-                && (lower.contains("x64") || lower.contains("x86_64") || lower.contains("intel"))
-        }
-        _ => false,
+        _ => None,
     }
 }

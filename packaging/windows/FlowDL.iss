@@ -49,13 +49,22 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilen
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait; Check: ShouldAutoRestart
 
 [Code]
+function ShouldAutoRestart(): Boolean;
+begin
+  Result := ExpandConstant('{param:AUTORESTART|0}') = '1';
+end;
+
 function InitializeSetup(): Boolean;
 var
   ResultCode: Integer;
 begin
-  // Terminate running FlowDL instance gracefully before upgrading
+  // Give a running instance a brief moment to exit cleanly during auto-update
+  if ExpandConstant('{param:AUTORESTART|0}') = '1' then
+    Sleep(900);
+  // Ensure no leftover FlowDL process keeps the executable locked
   Exec('taskkill.exe', '/F /IM FlowDL.exe /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Result := True;
 end;

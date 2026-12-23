@@ -164,25 +164,25 @@
       </div>
     </div>
 
-    <!-- Subtle Christmas snow mounds resting on the titlebar divider -->
-    <svg class="snow-drifts snow-titlebar" viewBox="0 0 1200 18" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <defs>
-        <linearGradient id="snowGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#f8fafc" stop-opacity="0.92"/>
-          <stop offset="100%" stop-color="#dbeafe" stop-opacity="0.38"/>
-        </linearGradient>
-      </defs>
-      <!-- Left subtle mound -->
-      <path d="M96 18 C108 11, 126 7, 146 9 C164 11, 174 14, 192 18 Z" fill="url(#snowGrad)"/>
-      <path d="M126 18 C134 13, 146 10, 158 12 C168 13, 175 16, 182 18 Z" fill="rgba(255, 255, 255, 0.55)"/>
-      <!-- Far-right subtle double mound -->
-      <path d="M998 18 C1018 10, 1044 6, 1068 10 C1084 12, 1096 8, 1118 11 C1132 13, 1142 15, 1154 18 Z" fill="url(#snowGrad)"/>
-      <path d="M1032 18 C1046 12, 1064 11, 1082 18 Z" fill="rgba(255, 255, 255, 0.5)"/>
-      <!-- Delicate middle-left drift -->
-      <path d="M312 18 C326 14, 342 13, 358 18 Z" fill="url(#snowGrad)" opacity="0.72"/>
+    <!-- Subtle Christmas snow mounds (1:1 crisp SVG, never cropped at any width) -->
+    <svg class="snow-drifts snow-drift-left" width="128" height="10" viewBox="0 0 128 10" fill="none" aria-hidden="true">
+      <path d="M0 10 C8 10 13 6 22 6 C30 6 34 8.2 42 8.2 C52 8.2 58 2.6 70 2.6 C82 2.6 88 7.5 98 7.5 C106 7.5 112 5 118 6 C123 6.8 125 10 128 10 Z" fill="rgba(241, 246, 255, 0.82)"/>
+      <path d="M54 10 C59 6.2 64 4.2 70 4.2 C76 4.2 81 6.5 85 10 Z" fill="rgba(255, 255, 255, 0.38)"/>
     </svg>
-    <!-- Subtle New Year champagne hairline accent -->
+    <svg class="snow-drifts snow-drift-right" width="136" height="10" viewBox="0 0 136 10" fill="none" aria-hidden="true">
+      <path d="M0 10 C6 10 10 6.8 18 6.5 C26 6.2 31 3 44 3 C56 3 62 7.8 72 7.8 C84 7.8 92 2.2 104 2.2 C116 2.2 122 7.2 130 8 C133 8.3 135 10 136 10 Z" fill="rgba(241, 246, 255, 0.8)"/>
+      <path d="M90 10 C94 6 99 3.9 104 3.9 C110 3.9 114 6.2 118 10 Z" fill="rgba(255, 255, 255, 0.36)"/>
+    </svg>
+    <!-- Subtle New Year champagne hairline accent + tiny corner glints -->
     <div class="newyear-trim" aria-hidden="true"></div>
+    <svg class="newyear-glint newyear-glint-left" viewBox="0 0 44 12" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+      <path d="M10 1 L11.3 4.7 L15 6 L11.3 7.3 L10 11 L8.7 7.3 L5 6 L8.7 4.7 Z" fill="rgba(245, 215, 150, 0.78)"/>
+      <circle cx="28" cy="8.5" r="1.3" fill="rgba(226, 232, 240, 0.55)"/>
+    </svg>
+    <svg class="newyear-glint newyear-glint-right" viewBox="0 0 44 12" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+      <circle cx="14" cy="8" r="1.2" fill="rgba(165, 180, 252, 0.55)"/>
+      <path d="M32 2 L33 5 L36 6 L33 7 L32 10 L31 7 L28 6 L31 5 Z" fill="rgba(245, 215, 150, 0.72)"/>
+    </svg>
   </header>
 
   <div class="app-container" id="app-shell">
@@ -562,7 +562,7 @@
               <div class="setting-row" id="setting-cookies-row">
                 <div class="setting-copy">
                   <strong>Session navigateur</strong>
-                  <span id="setting-cookies-hint">Utile pour les contenus soumis à une limite d'âge ou réservés aux membres.</span>
+                  <span id="setting-cookies-hint">Utilisée uniquement en secours si un lien exige une connexion.</span>
                 </div>
                 <div class="setting-select-ctrl">
                   <div class="select-wrap">
@@ -642,9 +642,9 @@
               <div class="setting-row">
                 <div class="setting-copy">
                   <strong>Version</strong>
-                  <span>FlowDL <span id="settings-app-version">2.2.1</span></span>
+                  <span>FlowDL <span id="settings-app-version">2.3.0</span></span>
                 </div>
-                <span class="version-pill" id="settings-version-badge">v2.2.1</span>
+                <span class="version-pill" id="settings-version-badge">v2.3.0</span>
               </div>
 
               <div class="setting-row">
@@ -742,7 +742,7 @@
         <div class="rn-head">
           <div class="rn-meta">
             <span class="rn-mode" id="rn-mode-badge">Historique des versions</span>
-            <span class="version-pill" id="rn-count-chip">v2.2.1</span>
+            <span class="version-pill" id="rn-count-chip">v2.3.0</span>
           </div>
           <button id="btn-rn-close" class="icon-btn" title="Fermer" aria-label="Fermer" type="button">
             <svg class="icon"><use href="#i-x"/></svg>

@@ -640,6 +640,11 @@ fn cancel_download(state: State<'_, AppState>, task_id: String) -> bool {
 }
 
 #[tauri::command]
+fn cleanup_task_cache(task_id: String) {
+    platform::cleanup_task_staging(&task_id);
+}
+
+#[tauri::command]
 async fn check_app_update(app: AppHandle) -> AppUpdateCheckResult {
     let ver = app.package_info().version.to_string();
     updater::check_app_update(&ver).await
@@ -651,6 +656,9 @@ async fn download_app_update(
     download_url: String,
     asset_name: Option<String>,
 ) -> GenericResult {
+    if let Some(state) = app.try_state::<AppState>() {
+        state.registry.kill_all();
+    }
     match updater::download_and_launch_update(&app, &download_url, asset_name.as_deref()).await {
         Ok(()) => GenericResult::ok(),
         Err(e) => GenericResult::err(e),
@@ -694,6 +702,7 @@ fn window_close(app: AppHandle, state: State<'_, AppState>) {
 pub fn run() {
     install_panic_hook();
     storage::migrate_legacy_electron_data();
+    platform::cleanup_all_staging();
 
     let registry = Arc::new(ProcessRegistry::default());
     let is_quitting = Arc::new(Mutex::new(false));
@@ -845,6 +854,7 @@ pub fn run() {
             get_installed_browsers,
             start_download,
             cancel_download,
+            cleanup_task_cache,
             check_app_update,
             download_app_update,
             window_minimize,
