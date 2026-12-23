@@ -1,6 +1,8 @@
 use crate::downloader::{download_file_with_progress, http_client};
 use crate::models::{AppUpdateCheckResult, GITHUB_REPO, ReleaseNotes};
-use crate::platform::{open_path, update_asset_priority, update_cache_dir};
+#[cfg(not(target_os = "windows"))]
+use crate::platform::open_path;
+use crate::platform::{update_asset_priority, update_cache_dir};
 use crate::release_notes::fallback_from_markdown;
 use crate::sanitize::is_newer_version;
 use futures_util::future::join_all;
@@ -417,8 +419,18 @@ pub async fn download_and_launch_update(
                 let app_quit = app.clone();
                 tauri::async_runtime::spawn(async move {
                     tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                    crate::prepare_for_update_exit(&app_quit);
                     app_quit.exit(0);
                 });
+            } else {
+                let _ = app.emit(
+                    "app-update-progress",
+                    serde_json::json!({
+                        "percent": 100,
+                        "status": "Dossier ouvert pour installation manuelle.",
+                        "done": true
+                    }),
+                );
             }
             return Ok(());
         }
@@ -426,7 +438,8 @@ pub async fn download_and_launch_update(
             "app-update-progress",
             serde_json::json!({
                 "percent": 100,
-                "status": "Ouverture de la mise à jour..."
+                "status": "Ouverture de la mise à jour...",
+                "done": true
             }),
         );
         open_path(&dest)?;
@@ -463,6 +476,7 @@ pub async fn download_and_launch_update(
         let app_quit = app.clone();
         tauri::async_runtime::spawn(async move {
             tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+            crate::prepare_for_update_exit(&app_quit);
             app_quit.exit(0);
         });
         return Ok(());

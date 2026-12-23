@@ -1,43 +1,58 @@
 {
   "name": "flowdl",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "Téléchargeur vidéo, audio et miniature pour macOS et Windows.",
   "license": "MIT",
   "releaseNotes": {
-    "version": "2.3.0",
-    "title": "Dossier propre et mises à jour automatiques",
-    "subtitle": "Installation sans manipulation, cache temporaire automatique et file plus cohérente.",
+    "version": "2.3.1",
+    "title": "Correctifs de mise à jour",
+    "subtitle": "Mise à jour plus sûre en cas d'erreur et petits ajustements.",
     "date": "2026-12-23",
-    "heroImage": "assets/release/v2.3-queue.png",
-    "highlights": [
-      {
-        "tag": "Nouveau",
-        "tagType": "new",
-        "icon": "cloud-dl",
-        "title": "Mises à jour fluides",
-        "description": "Sur macOS comme sur Windows, FlowDL installe la nouvelle version puis redémarre automatiquement.",
-        "image": ""
-      },
-      {
-        "tag": "Propreté",
-        "tagType": "improved",
-        "icon": "folder",
-        "title": "Fichiers temporaires en cache",
-        "description": "Le téléchargement se déroule en cache et seul le fichier final est déplacé dans votre dossier, puis le cache est vidé.",
-        "image": ""
-      }
-    ],
+    "heroImage": "",
+    "highlights": [],
     "improvements": [
-      "Essai sans session navigateur en priorité, avec recours automatique à la session uniquement si nécessaire.",
-      "Transitions entre les onglets plus nettes et plus fluides.",
-      "Détection cohérente des fichiers déplacés ou supprimés directement dans la file d'attente."
+      "Conservation des téléchargements en cours si le téléchargement d'une mise à jour échoue."
     ],
     "fixes": [
-      "Tas de neige de la barre de navigation corrigés sur les grands écrans.",
-      "Erreurs de lecture de session navigateur mieux gérées sans bloquer les liens publics."
+      "Fermeture propre de la fenêtre de progression lorsqu'une mise à jour est interrompue.",
+      "Retour clair lorsqu'une installation manuelle est nécessaire sur macOS."
     ]
   },
   "releaseHistory": [
+    {
+      "version": "2.3.0",
+      "title": "Dossier propre et mises à jour automatiques",
+      "subtitle": "Installation sans manipulation, cache temporaire automatique et file plus cohérente.",
+      "date": "2026-12-23",
+      "heroImage": "assets/release/v2.3-queue.png",
+      "highlights": [
+        {
+          "tag": "Nouveau",
+          "tagType": "new",
+          "icon": "cloud-dl",
+          "title": "Mises à jour fluides",
+          "description": "Sur macOS comme sur Windows, FlowDL installe la nouvelle version puis redémarre automatiquement.",
+          "image": ""
+        },
+        {
+          "tag": "Propreté",
+          "tagType": "improved",
+          "icon": "folder",
+          "title": "Fichiers temporaires en cache",
+          "description": "Le téléchargement se déroule en cache et seul le fichier final est déplacé dans votre dossier, puis le cache est vidé.",
+          "image": ""
+        }
+      ],
+      "improvements": [
+        "Essai sans session navigateur en priorité, avec recours automatique à la session uniquement si nécessaire.",
+        "Transitions entre les onglets plus nettes et plus fluides.",
+        "Détection cohérente des fichiers déplacés ou supprimés directement dans la file d'attente."
+      ],
+      "fixes": [
+        "Tas de neige de la barre de navigation corrigés sur les grands écrans.",
+        "Erreurs de lecture de session navigateur mieux gérées sans bloquer les liens publics."
+      ]
+    },
     {
       "version": "2.2.1",
       "title": "Correction d'un crash au téléchargement",

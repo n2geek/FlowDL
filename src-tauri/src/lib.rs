@@ -650,15 +650,21 @@ async fn check_app_update(app: AppHandle) -> AppUpdateCheckResult {
     updater::check_app_update(&ver).await
 }
 
+pub fn prepare_for_update_exit(app: &AppHandle) {
+    if let Some(state) = app.try_state::<AppState>() {
+        if let Ok(mut q) = state.is_quitting.lock() {
+            *q = true;
+        }
+        state.registry.kill_all();
+    }
+}
+
 #[tauri::command]
 async fn download_app_update(
     app: AppHandle,
     download_url: String,
     asset_name: Option<String>,
 ) -> GenericResult {
-    if let Some(state) = app.try_state::<AppState>() {
-        state.registry.kill_all();
-    }
     match updater::download_and_launch_update(&app, &download_url, asset_name.as_deref()).await {
         Ok(()) => GenericResult::ok(),
         Err(e) => GenericResult::err(e),

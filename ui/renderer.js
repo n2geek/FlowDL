@@ -4,7 +4,7 @@ let currentSettings = {};
 let appHistory = [];
 let activeTab = 'tab-video';
 let activeHistoryFilter = 'all';
-let currentAppVersion = '2.3.0';
+let currentAppVersion = '2.3.1';
 const activeTasks = new Map();
 const downloadQueueOrder = [];
 const tabOrder = ['tab-video', 'tab-audio', 'tab-thumbnail', 'tab-history', 'tab-settings'];
@@ -376,8 +376,8 @@ if (elements.btnRnPrimary) {
         assetName: target.assetName || null,
       });
       if (!res.success) {
-        customAlert('Erreur', res.error);
         elements.appUpdateProgressModal.classList.add('hidden');
+        await customAlert('Erreur', res.error);
       }
       return;
     }
@@ -1961,9 +1961,14 @@ window.api.onUpdateProgress(({ status, progress }) => {
   elements.updateProgressBar.style.width = `${progress}%`;
   elements.updateModalStatus.innerText = status;
 });
-window.api.onAppUpdateProgress(({ percent, status }) => {
+window.api.onAppUpdateProgress(({ percent, status, done }) => {
   elements.appUpdateProgressBar.style.width = `${percent}%`;
   elements.appUpdateProgressStatus.innerText = status;
+  if (done) {
+    setTimeout(() => {
+      elements.appUpdateProgressModal.classList.add('hidden');
+    }, 600);
+  }
 });
 
 const btnCheckUpdateSettings = document.getElementById('btn-check-app-update-settings');
